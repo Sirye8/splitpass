@@ -63,6 +63,11 @@ void main() {
     });
   });
 
+  test('system tools are called by full path, never through PATH', () {
+    expect(systemTool('sc'), endsWith(r'\System32\sc.exe'));
+    expect(systemTool('sc'), isNot(startsWith('sc')));
+  });
+
   test('serviceState reads sc query output', () {
     expect(serviceState(_result(_running)), 'RUNNING');
     expect(serviceState(_result(_stopped)), 'STOPPED');

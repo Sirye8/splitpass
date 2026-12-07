@@ -12,7 +12,14 @@ typedef CommandRunner = Future<ProcessResult> Function(
     String executable, List<String> arguments);
 
 Future<ProcessResult> _runCommand(String executable, List<String> arguments) =>
-    Process.run(executable, arguments);
+    Process.run(systemTool(executable), arguments);
+
+/// The full path of a Windows tool such as `sc`. The app runs as admin, so
+/// it must never pick up a same-named program from a folder on PATH.
+String systemTool(String name) {
+  final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+  return '$root\\System32\\$name.exe';
+}
 
 /// Cloudflare's public DNS. GoodbyeDPI redirects plain DNS here so a
 /// poisoned answer from the provider's resolver can't send the app astray.
