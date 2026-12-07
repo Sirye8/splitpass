@@ -106,3 +106,13 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# Copy the engine binaries fetched by tools/fetch_engines.ps1 next to the app,
+# as engines/<engine>/. Builds without them still work; the app then reports
+# the missing engine at runtime.
+set(ENGINES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engines")
+if(EXISTS "${ENGINES_DIR}")
+  install(DIRECTORY "${ENGINES_DIR}/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/engines"
+    COMPONENT Runtime)
+endif()

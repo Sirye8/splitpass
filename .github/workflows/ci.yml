@@ -36,5 +36,13 @@ jobs:
           channel: stable
           flutter-version: 3.35.5
           cache: true
+      - name: Fetch engines
+        run: ./tools/fetch_engines.ps1
       - name: Build release
         run: flutter build windows --release
+      - name: Check bundled engines
+        run: |
+          $engines = 'build/windows/x64/runner/Release/engines'
+          foreach ($f in 'goodbyedpi/goodbyedpi.exe', 'goodbyedpi/WinDivert.dll', 'goodbyedpi/WinDivert64.sys', 'sing-box/sing-box.exe') {
+            if (-not (Test-Path "$engines/$f")) { throw "missing $f" }
+          }

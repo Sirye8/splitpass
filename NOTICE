@@ -20,12 +20,17 @@ Release packages bundle the following programs unmodified. Their source code
 and licenses are available from their projects, and copies of the licenses are
 in the licenses/ folder.
 
-- GoodbyeDPI, Copyright (c) ValdikSS. Apache License 2.0.
+- GoodbyeDPI 0.2.3rc3-2, Copyright (c) ValdikSS. Apache License 2.0.
   <https://github.com/ValdikSS/GoodbyeDPI>
-- WinDivert, Copyright (c) basil00. GNU LGPL v3.
+  Its binary includes getline (NetBSD Foundation, BSD-2-Clause) and uthash
+  (Troy D. Hanson, BSD-1-Clause); see licenses/LICENSE-getline and
+  licenses/LICENSE-uthash.
+- WinDivert 2.2, Copyright (c) basil00. GNU LGPL v3.
   <https://github.com/basil00/WinDivert>
-- sing-box, Copyright (c) SagerNet. GNU GPL v3 or later.
+- sing-box 1.12.25, Copyright (c) nekohasekai (SagerNet). GNU GPL v3 or later.
   <https://github.com/SagerNet/sing-box>
+
+The exact versions and SHA-256 hashes are pinned in tools/engines.json.
 
 The idea of routing only selected applications through Cloudflare WARP comes
 from SplitWire-Turkey by cagritaskn <https://github.com/cagritaskn/SplitWire-Turkey>.
