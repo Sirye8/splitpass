@@ -1,0 +1,50 @@
+name: Bug report
+description: Something doesn't work as described in the user guide.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in Settings → About.
+      placeholder: v1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Light (website and login)
+        - Full (game and voice)
+    validations:
+      required: true
+  - type: input
+    id: isp
+    attributes:
+      label: Country and internet provider
+      description: Blocks differ between countries and providers.
+  - type: input
+    id: app
+    attributes:
+      label: App or game
+      description: The preset or app you were trying to use, for example Roblox or Discord.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Check results
+      description: Optional. Press Check on the home screen and paste what it shows.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or screenshot
+      description: Optional. Copy the log from Settings → Logs, or attach a screenshot. Remove anything private.
+      render: text

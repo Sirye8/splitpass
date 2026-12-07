@@ -1,0 +1,32 @@
+SplitPass is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+SplitPass is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with SplitPass. If not, see <https://www.gnu.org/licenses/>.
+
+Copyright (c) 2026 Youssef M. (Sirye8).
+<https://github.com/Sirye8/splitpass>
+
+Third-party components
+----------------------
+
+Release packages bundle the following programs unmodified. Their source code
+and licenses are available from their projects, and copies of the licenses are
+in the licenses/ folder.
+
+- GoodbyeDPI, Copyright (c) ValdikSS. Apache License 2.0.
+  <https://github.com/ValdikSS/GoodbyeDPI>
+- WinDivert, Copyright (c) basil00. GNU LGPL v3.
+  <https://github.com/basil00/WinDivert>
+- sing-box, Copyright (c) SagerNet. GNU GPL v3 or later.
+  <https://github.com/SagerNet/sing-box>
+
+The idea of routing only selected applications through Cloudflare WARP comes
+from SplitWire-Turkey by cagritaskn <https://github.com/cagritaskn/SplitWire-Turkey>.
+No code from that project is used.

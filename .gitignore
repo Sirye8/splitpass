@@ -1,0 +1,20 @@
+# Engine binaries are downloaded by tools/fetch_engines.ps1, never committed
+windows/engines/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
