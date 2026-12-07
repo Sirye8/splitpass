@@ -1,0 +1,18 @@
+{
+  "id": "roblox",
+  "name": "Roblox",
+  "processes": [
+    "RobloxPlayerBeta.exe",
+    "RobloxPlayerLauncher.exe",
+    "RobloxStudioBeta.exe",
+    "RobloxStudioLauncherBeta.exe",
+    "Windows10Universal.exe"
+  ],
+  "domains": [
+    "roblox.com",
+    "rbxcdn.com",
+    "rbx.com",
+    "rbxinfra.com",
+    "robloxlabs.com"
+  ]
+}

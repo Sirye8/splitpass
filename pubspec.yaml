@@ -28,3 +28,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Built-in presets, one JSON file per app. Adding a preset needs no code.
+  assets:
+    - assets/presets/
