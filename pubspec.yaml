@@ -1,0 +1,30 @@
+name: splitpass
+description: Get blocked apps and games working again, with GoodbyeDPI and a WARP tunnel for only the apps you pick.
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  animations: ^2.2.0
+  cryptography: ^2.9.0
+  dynamic_color: ^1.9.0
+  ffi: ^2.2.0
+  file_picker: ^11.0.3
+  http: ^1.6.0
+  path_provider: ^2.1.5
+  tray_manager: ^0.5.3
+  win32: ^5.15.0
+  window_manager: ^0.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
