@@ -225,4 +225,24 @@ void main() {
     expect(utf8.decode(sealed, allowMalformed: true), isNot(contains('hello')));
     expect(utf8.decode(codec.unprotect(sealed)), 'hello');
   }, skip: !Platform.isWindows);
+
+  test('WarpStore registers once when two connects overlap', () async {
+    final dir = await Directory.systemTemp.createTemp('splitpass_warp_once');
+    addTearDown(() => dir.delete(recursive: true));
+    var registrations = 0;
+    final store = WarpStore(file: File('${dir.path}/warp.json'), codec: XorCodec());
+    final client = WarpClient(
+      httpClient: MockClient((request) async {
+        registrations++;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return http.Response(_fixture, 200);
+      }),
+    );
+    final both = await Future.wait([store.obtain(client), store.obtain(client)]);
+    expect(registrations, 1);
+    expect(both[0].id, both[1].id);
+    // Once saved, later calls read the file instead of registering.
+    await store.obtain(client);
+    expect(registrations, 1);
+  });
 }

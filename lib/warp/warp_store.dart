@@ -53,10 +53,19 @@ class WarpStore {
     await temp.rename(file.path);
   }
 
+  Future<WarpIdentity>? _pending;
+
   /// Returns the saved identity, or registers, saves and returns a new one.
   /// When the API can't be reached and [throughDpi] is given, tries once more
   /// with GoodbyeDPI running.
-  Future<WarpIdentity> obtain(WarpClient client, {ThroughDpi? throughDpi}) async {
+  ///
+  /// Calls that overlap share one attempt, so two quick presses of Connect
+  /// can't register two devices and overwrite each other's file.
+  Future<WarpIdentity> obtain(WarpClient client, {ThroughDpi? throughDpi}) =>
+      _pending ??= _obtain(client, throughDpi)
+          .whenComplete(() => _pending = null);
+
+  Future<WarpIdentity> _obtain(WarpClient client, ThroughDpi? throughDpi) async {
     final saved = await load();
     if (saved != null) return saved;
     WarpIdentity identity;

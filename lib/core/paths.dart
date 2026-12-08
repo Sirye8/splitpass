@@ -9,9 +9,12 @@ String appDataDir() {
   return '$base${Platform.pathSeparator}SplitPass';
 }
 
-/// The folder holding one engine's files, `engines\<name>` next to the app.
-String engineDir(String name) {
+/// The `engines` folder next to the app.
+String enginesRoot() {
   final appDir = File(Platform.resolvedExecutable).parent.path;
-  final sep = Platform.pathSeparator;
-  return '$appDir${sep}engines$sep$name';
+  return '$appDir${Platform.pathSeparator}engines';
 }
+
+/// The folder holding one engine's files, `engines\<name>` next to the app.
+String engineDir(String name) =>
+    '${enginesRoot()}${Platform.pathSeparator}$name';

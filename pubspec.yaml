@@ -32,3 +32,5 @@ flutter:
   # Built-in presets, one JSON file per app. Adding a preset needs no code.
   assets:
     - assets/presets/
+    # The engine pins, checked before an engine runs as administrator.
+    - tools/engines.json
