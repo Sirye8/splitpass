@@ -36,6 +36,7 @@ void main() {
   late bool Function(int attempt) warpOn;
   late bool adapterUp;
   late bool adapterSticks;
+  late Duration probeDelay;
   late IdentitySource identitySource;
 
   setUp(() async {
@@ -47,6 +48,7 @@ void main() {
     warpOn = (_) => true;
     adapterUp = false;
     adapterSticks = false;
+    probeDelay = Duration.zero;
     identitySource = () async => identity;
   });
   tearDown(() => temp.delete(recursive: true));
@@ -55,13 +57,15 @@ void main() {
         identity: () => identitySource(),
         onEndpoint: remembered.add,
         engineFolder: temp.path,
-        dataFolder: '${temp.path}/data',
         elevated: () => elevated,
         startGrace: const Duration(milliseconds: 20),
         healthTimeout: const Duration(milliseconds: 120),
         healthEvery: const Duration(milliseconds: 20),
         adapterRemoveWait: const Duration(milliseconds: 60),
-        adapterPresent: () async => adapterUp,
+        adapterPresent: () async {
+          await Future<void>.delayed(probeDelay);
+          return adapterUp;
+        },
         starter: (exe, arguments, {workingDirectory}) async {
           args.add(arguments);
           final p = FakeProcess(100 + started.length);
@@ -86,14 +90,18 @@ void main() {
 
     expect(e.current, EngineState.running);
     expect(remembered, [warpEndpoints.first]);
-    expect(args.single, ['run', '-c', e.configPath, '--disable-color']);
-    final config = File(e.configPath).readAsStringSync();
+    expect(args.single, ['run', '-c', 'stdin', '--disable-color']);
+    final config = started.single.stdinText;
     expect(config, contains('robloxplayerbeta.exe'));
+    expect(config, contains(identity.privateKey));
+    expect(
+        temp.listSync(recursive: true).map((f) => f.path),
+        everyElement(endsWith('sing-box.exe')),
+        reason: 'the private key never touches disk');
 
     await e.stop();
     expect(e.current, EngineState.stopped);
-    expect(File(e.configPath).existsSync(), isFalse,
-        reason: 'the private key does not stay on disk');
+    await pumpEventQueue(); // let the broadcast events arrive
     expect(states, [
       EngineState.starting,
       EngineState.running,
@@ -124,7 +132,7 @@ void main() {
       endpoint: warpEndpoints[3],
     ));
     expect(remembered, [warpEndpoints[3]]);
-    expect(File(e.configPath).readAsStringSync(),
+    expect(started.single.stdinText,
         contains('"port": ${warpEndpoints[3].port}'));
     await e.dispose();
   });
@@ -137,7 +145,6 @@ void main() {
     expect(e.failure, contains('None of the WARP endpoints answered'));
     expect(started.length, warpEndpoints.length);
     expect(started.every((p) => p.killed), isTrue);
-    expect(File(e.configPath).existsSync(), isFalse);
     await e.dispose();
   });
 
@@ -166,7 +173,7 @@ void main() {
     expect(started, isEmpty);
   });
 
-  test('a crash after connecting is reported and the config removed',
+  test('a crash after connecting is reported, and restarts get the config',
       () async {
     final e = engine();
     await e.start(profile);
@@ -177,8 +184,9 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 1));
     }
     expect(e.current, EngineState.failed);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(File(e.configPath).existsSync(), isFalse);
+    expect(started.length, greaterThan(1));
+    expect(started.every((p) => p.stdinText.contains('"outbound": "warp"')),
+        isTrue, reason: 'every restart is fed the config again');
     await sub.cancel();
     await e.dispose();
   }, timeout: const Timeout(Duration(seconds: 60)));
@@ -192,6 +200,24 @@ void main() {
     await starting;
     expect(e.current, EngineState.stopped);
     expect(remembered, isEmpty);
+    await e.dispose();
+  });
+
+  test('a stop while switching endpoints leaves no sing-box running',
+      () async {
+    warpOn = (_) => false;
+    // Make the shutdown between endpoints slow, and stop inside it.
+    probeDelay = const Duration(milliseconds: 150);
+    final e = engine();
+    final starting = e.start(profile);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await e.stop();
+    await starting;
+    await pumpEventQueue();
+    expect(e.current, EngineState.stopped);
+    expect(started, isNotEmpty);
+    expect(started.every((p) => p.killed), isTrue,
+        reason: 'no tunnel may outlive a stop');
     await e.dispose();
   });
 

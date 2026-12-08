@@ -4,13 +4,20 @@ import 'dart:io';
 
 /// A process the test controls: it exits when told to or when killed.
 class FakeProcess implements Process {
-  FakeProcess(this.pid);
+  FakeProcess(this.pid) {
+    _stdin.stream.listen(stdinBytes.addAll);
+  }
 
   @override
   final int pid;
   final _stdout = StreamController<List<int>>();
   final _stderr = StreamController<List<int>>();
   final _exit = Completer<int>();
+  final _stdin = StreamController<List<int>>();
+
+  /// Everything written to the process's stdin.
+  final stdinBytes = <int>[];
+  String get stdinText => utf8.decode(stdinBytes);
   bool killed = false;
 
   /// When true, kill() is ignored, like a process that hangs.
@@ -42,5 +49,5 @@ class FakeProcess implements Process {
   Stream<List<int>> get stderr => _stderr.stream;
 
   @override
-  IOSink get stdin => IOSink(StreamController<List<int>>().sink);
+  late final IOSink stdin = IOSink(_stdin.sink);
 }

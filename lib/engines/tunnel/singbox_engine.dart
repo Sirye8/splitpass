@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../core/admin.dart';
-import '../../core/paths.dart';
+import '../../core/paths.dart' show engineDir;
 import '../../core/profile.dart';
 import '../../core/supervisor.dart';
 import '../../core/targets.dart';
@@ -30,6 +30,29 @@ Future<String> _fetchTrace(Uri url, Duration timeout) async {
   }
   return response.body;
 }
+
+Future<Process> _startProcess(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+}) =>
+    Process.start(executable, arguments, workingDirectory: workingDirectory);
+
+/// Wraps [start] so every launch (restarts included) gets [config] on stdin.
+/// The config holds the WireGuard private key, so it never touches disk.
+ProcessStarter configOnStdin(ProcessStarter start, String config) =>
+    (executable, arguments, {workingDirectory}) async {
+      final process =
+          await start(executable, arguments, workingDirectory: workingDirectory);
+      try {
+        process.stdin.write(config);
+        await process.stdin.flush();
+        await process.stdin.close();
+      } on IOException {
+        // sing-box already exited; the supervisor sees that and reports it.
+      }
+      return process;
+    };
 
 Future<bool> _systemHasAdapter() async {
   final interfaces = await NetworkInterface.list(
@@ -58,7 +81,6 @@ class SingBoxEngine implements EngineController {
     required IdentitySource identity,
     this.onEndpoint,
     String? engineFolder,
-    String? dataFolder,
     bool Function()? elevated,
     ProcessStarter? starter,
     TraceFetch? fetchTrace,
@@ -69,9 +91,8 @@ class SingBoxEngine implements EngineController {
     this.adapterRemoveWait = const Duration(seconds: 3),
   })  : _identity = identity,
         engineFolder = engineFolder ?? engineDir('sing-box'),
-        dataFolder = dataFolder ?? appDataDir(),
         _elevated = elevated ?? isElevated,
-        _starter = starter,
+        _starter = starter ?? _startProcess,
         _fetch = fetchTrace ?? _fetchTrace,
         _adapterPresent = adapterPresent ?? _systemHasAdapter;
 
@@ -81,9 +102,6 @@ class SingBoxEngine implements EngineController {
 
   /// Holds `sing-box.exe`.
   final String engineFolder;
-
-  /// Where the config is written while the tunnel runs.
-  final String dataFolder;
 
   final Duration startGrace;
 
@@ -96,7 +114,7 @@ class SingBoxEngine implements EngineController {
 
   final IdentitySource _identity;
   final bool Function() _elevated;
-  final ProcessStarter? _starter;
+  final ProcessStarter _starter;
   final TraceFetch _fetch;
   final AdapterProbe _adapterPresent;
 
@@ -120,10 +138,6 @@ class SingBoxEngine implements EngineController {
 
   String get executable =>
       '$engineFolder${Platform.pathSeparator}sing-box.exe';
-
-  /// Holds the WireGuard private key, so it only exists while the tunnel
-  /// runs.
-  String get configPath => '$dataFolder${Platform.pathSeparator}singbox.json';
 
   /// The endpoint in use, once connected.
   WarpEndpoint? get endpoint => _endpoint;
@@ -174,7 +188,6 @@ class SingBoxEngine implements EngineController {
     }
     if (generation != _generation) return;
 
-    await Directory(dataFolder).create(recursive: true);
     _checking = true;
     try {
       for (final endpoint in endpointOrder(profile.endpoint)) {
@@ -209,29 +222,32 @@ class SingBoxEngine implements EngineController {
     int generation,
   ) async {
     await _shutDown();
-    await File(configPath).writeAsString(
-      singBoxConfigJson(
-          profile: profile, identity: identity, endpoint: endpoint),
-      flush: true,
-    );
+    // A stop may have come in while the last sing-box was shutting down.
+    if (generation != _generation) return false;
+    final config = singBoxConfigJson(
+        profile: profile, identity: identity, endpoint: endpoint);
     final supervisor = ProcessSupervisor(
       name: 'sing-box',
       executable: executable,
-      arguments: ['run', '-c', configPath, '--disable-color'],
-      workingDirectory: dataFolder,
+      arguments: const ['run', '-c', 'stdin', '--disable-color'],
+      // Its own folder, not a user-writable one: it runs as administrator.
+      workingDirectory: engineFolder,
       startGrace: startGrace,
       cleanupCheck: _adapterLeftovers,
-      starter: _starter,
+      starter: configOnStdin(_starter, config),
     );
     _supervisor = supervisor;
     _logSub = supervisor.log.listen(_forwardLog);
     _stateSub = supervisor.state.listen(_forwardState);
     await supervisor.start();
-    if (generation != _generation) return false;
+    if (generation != _generation) {
+      // Stopped meanwhile: stop() may not have seen this sing-box yet.
+      await _abandon(supervisor);
+      return false;
+    }
     if (supervisor.current != EngineState.running) {
       // sing-box wouldn't stay up: a bad config, a missing driver or a
       // clash with another VPN. Another endpoint won't fix that.
-      await _deleteConfig();
       _fail(supervisor.failure ?? 'sing-box stopped while starting.');
       return false;
     }
@@ -250,8 +266,27 @@ class SingBoxEngine implements EngineController {
       if (!DateTime.now().isBefore(deadline)) break;
       await Future<void>.delayed(healthEvery);
     }
+    if (generation != _generation) {
+      await _abandon(supervisor);
+      return false;
+    }
     _note('WARP endpoint $endpoint did not answer');
     return false;
+  }
+
+  /// Stops a sing-box that a cancelled start left behind, and forgets it
+  /// only if a newer start hasn't replaced it already.
+  Future<void> _abandon(ProcessSupervisor supervisor) async {
+    if (identical(_supervisor, supervisor)) {
+      await _stateSub?.cancel();
+      _stateSub = null;
+    }
+    await supervisor.stop();
+    if (identical(_supervisor, supervisor)) {
+      await _detach();
+    } else {
+      await supervisor.dispose();
+    }
   }
 
   @override
@@ -260,7 +295,6 @@ class SingBoxEngine implements EngineController {
     _checking = false;
     final supervisor = _supervisor;
     if (supervisor == null) {
-      await _deleteConfig();
       if (_current != EngineState.stopped) {
         _failure = null;
         _set(EngineState.stopped);
@@ -269,7 +303,6 @@ class SingBoxEngine implements EngineController {
     }
     _set(EngineState.stopping);
     await supervisor.stop();
-    await _deleteConfig();
     _forwardState(supervisor.current);
   }
 
@@ -303,7 +336,6 @@ class SingBoxEngine implements EngineController {
     _stateSub = null;
     await supervisor.stop();
     await _detach();
-    await _deleteConfig();
   }
 
   /// The adapter goes away by itself when sing-box exits. If it is still
@@ -322,15 +354,6 @@ class SingBoxEngine implements EngineController {
     return const [];
   }
 
-  Future<void> _deleteConfig() async {
-    try {
-      final file = File(configPath);
-      if (await file.exists()) await file.delete();
-    } on FileSystemException catch (e) {
-      _note("Couldn't delete the tunnel config: ${e.message}");
-    }
-  }
-
   void _forwardState(EngineState state) {
     if (_checking) {
       // Mid-check, only a failure of sing-box itself matters; "running"
@@ -342,7 +365,6 @@ class SingBoxEngine implements EngineController {
     }
     if (state == EngineState.failed) {
       _failure = _supervisor?.failure ?? _failure;
-      unawaited(_deleteConfig());
     } else if (state != EngineState.stopping) {
       _failure = null;
     }
