@@ -4,6 +4,7 @@ import '../../engines/engine.dart';
 import '../app_model.dart';
 import '../motion.dart';
 import '../strings.dart';
+import 'check_sheet.dart';
 import 'connect_button.dart';
 import 'route_map.dart';
 import 'status_card.dart';
@@ -90,6 +91,20 @@ class HomePage extends StatelessWidget {
                 switchOutCurve: Motion.exit,
                 child: bottom,
               ),
+              if (model.diagnostics != null &&
+                  model.activeTargets.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  // Mid-switch the results would describe a moving target.
+                  onPressed: state == EngineState.starting ||
+                          state == EngineState.stopping
+                      ? null
+                      : () => showCheckSheet(context, model),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
+                  icon: const Icon(Icons.network_check_rounded),
+                  label: const Text(S.check),
+                ),
+              ],
             ],
           ),
         );

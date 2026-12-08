@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:splitpass/core/targets.dart';
 import 'package:splitpass/core/settings_store.dart';
+import 'package:splitpass/engines/diagnostics.dart';
 import 'package:splitpass/engines/engine.dart';
 import 'package:splitpass/main.dart';
 import 'package:splitpass/ui/app_model.dart';
@@ -247,6 +250,41 @@ void main() {
     await tester.tap(find.byType(ConnectButton));
     await tester.pump(step * 2);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Check runs the checks and lists plain results',
+      (tester) async {
+    final checked = AppModel(
+      engine: engine,
+      presets: [discord, roblox],
+      diagnostics: Diagnostics(
+        lookup: (host) async => [InternetAddress('1.2.3.4')],
+        get: (url, timeout) async => (200, ''),
+      ),
+    );
+    model.dispose();
+    model = checked..setPreset(roblox, true);
+    await show(tester);
+    await tester.ensureVisible(find.text(S.check));
+    await tester.tap(find.text(S.check));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(S.checkTitle), findsOneWidget);
+    expect(find.text('roblox.com opens'), findsOneWidget);
+    expect(find.text('WARP not tested'), findsOneWidget);
+    expect(find.text(S.checkAgain), findsOneWidget);
+  });
+
+  testWidgets('no Check button without diagnostics or targets',
+      (tester) async {
+    await show(tester);
+    expect(find.text(S.check), findsNothing);
+  });
+
+  test('the endpoint that worked is remembered', () {
+    model.rememberEndpoint(warpEndpoints[2]);
+    expect(model.settings.endpoint, warpEndpoints[2]);
+    expect(model.profile.endpoint, warpEndpoints[2]);
   });
 
   test('settings persist through the store', () async {

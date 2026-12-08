@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../core/profile.dart';
 import '../core/settings_store.dart';
 import '../core/targets.dart';
+import '../engines/diagnostics.dart';
 import '../engines/engine.dart';
 import 'strings.dart';
 
@@ -14,23 +15,28 @@ typedef AddResult = String?;
 
 /// Everything the screens read and do: settings, targets and the engine.
 ///
-/// Built against [EngineController], so the UI runs on the fake engine until
-/// the real ones are wired in (plan Step 8).
+/// Built against [EngineController]: the app passes the real [ModeEngine],
+/// tests pass a fake.
 class AppModel extends ChangeNotifier {
   AppModel({
     required this.engine,
     required this.presets,
     Settings? settings,
     this.store,
+    this.diagnostics,
     DateTime Function()? clock,
   }) : _settings = settings ?? Settings(),
        _clock = clock ?? DateTime.now {
     _stateSub = engine.state.listen(_onEngineState);
+    _learnHome();
   }
 
   final EngineController engine;
   final List<Target> presets;
   final SettingsStore? store;
+
+  /// Runs the Check sheet. Null hides the Check button.
+  final Diagnostics? diagnostics;
   final DateTime Function() _clock;
 
   Settings _settings;
@@ -126,6 +132,24 @@ class AppModel extends ChangeNotifier {
     );
   }
 
+  /// Saves the WARP endpoint that passed the health check, so the next
+  /// connect tries it first.
+  void rememberEndpoint(WarpEndpoint endpoint) {
+    if (_settings.endpoint == endpoint) return;
+    _update(_settings.copyWith(endpoint: endpoint));
+  }
+
+  /// Runs the checks behind the Check button.
+  Future<List<CheckResult>> runChecks() async {
+    final diagnostics = this.diagnostics;
+    if (diagnostics == null) return const [];
+    return diagnostics.run(
+      targets: activeTargets,
+      mode: _settings.mode,
+      connected: state == EngineState.running,
+    );
+  }
+
   void setTheme(ThemeMode theme) => _update(_settings.copyWith(theme: theme));
 
   void setStrategy(DpiStrategy strategy) =>
@@ -152,7 +176,21 @@ class AppModel extends ChangeNotifier {
     return id;
   }
 
+  bool get _idle =>
+      engine.current == EngineState.stopped ||
+      engine.current == EngineState.failed;
+
+  /// Where the plain connection comes out, for the region hint. Learned only
+  /// while nothing is tunneled, and kept only if that is still true when the
+  /// answer arrives.
+  void _learnHome() {
+    final diagnostics = this.diagnostics;
+    if (diagnostics == null || !_idle) return;
+    unawaited(diagnostics.learnHome(stillPlain: () => _idle));
+  }
+
   void _onEngineState(EngineState state) {
+    if (state == EngineState.stopped) _learnHome();
     if (state == EngineState.running) {
       _connectedAt ??= _clock();
     } else if (state != EngineState.stopping) {

@@ -42,6 +42,7 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 | Mode note | `home/home_page.dart` | One line under the disc with a text link to switch mode. It wraps when it's long. The link is locked (with a tooltip) while connected or busy. |
 | Route map | `home/route_map.dart` | 132 px. A "This PC" node splits into a tunnel lane (label above, up to 2 app chips, then "+N") and a normal lane ("Everything else" with its label beside it). |
 | Status card | `home/status_card.dart` | State dot, mode, endpoint, uptime that ticks each second. |
+| Check sheet | `home/check_sheet.dart` | Opened from "Check connection" under the card. One line per check with an icon and a word (Passed, Note, Problem), then Check again. |
 | Problem card | `home/home_page.dart` | Icon, title, one-sentence reason, then one next action. Used for errors and for "nothing picked yet". |
 | Apps list | `apps/apps_page.dart` | Preset switches with a monogram, "Add an app" (exe picker), a website field with inline validation, and an animated list of your own apps and sites. |
 | Settings | `settings/settings_page.dart` | Theme, Start with Windows (disabled until later), light mode method, a logs sheet you can select and copy from, About, and licenses. |

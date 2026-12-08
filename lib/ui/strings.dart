@@ -84,6 +84,15 @@ abstract final class S {
       '${apps == 1 ? '1 program' : '$apps programs'}, ${sites == 1 ? '1 site' : '$sites sites'}';
   static const changeWhileOn = 'Changes apply the next time you connect.';
 
+  // Check sheet
+  static const check = 'Check connection';
+  static const checkTitle = 'Connection check';
+  static const checking = 'Checking your picked sites…';
+  static const checkAgain = 'Check again';
+  static const checkOk = 'Passed';
+  static const checkWarn = 'Note';
+  static const checkFail = 'Problem';
+
   // Settings tab
   static const appearance = 'Appearance';
   static const themeSystem = 'System';
