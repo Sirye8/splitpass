@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Color, ThemeMode;
 
 import 'paths.dart';
 import 'profile.dart';
@@ -16,6 +16,8 @@ class Settings {
     Iterable<Target> customTargets = const [],
     this.endpoint,
     this.theme = ThemeMode.system,
+    this.accent,
+    this.pureBlack = false,
     this.autostart = false,
   })  : enabledPresets = Set.unmodifiable(enabledPresets),
         customTargets = List.unmodifiable(customTargets);
@@ -32,6 +34,12 @@ class Settings {
   /// The last WARP endpoint that passed the health check.
   final WarpEndpoint? endpoint;
   final ThemeMode theme;
+
+  /// The colour the theme is built from. Null follows the Windows accent.
+  final Color? accent;
+
+  /// Dark mode uses true black surfaces instead of dark grey.
+  final bool pureBlack;
   final bool autostart;
 
   /// The targets that apply right now: the enabled presets plus every custom
@@ -57,6 +65,9 @@ class Settings {
     WarpEndpoint? endpoint,
     bool clearEndpoint = false,
     ThemeMode? theme,
+    Color? accent,
+    bool clearAccent = false,
+    bool? pureBlack,
     bool? autostart,
   }) {
     return Settings(
@@ -66,6 +77,8 @@ class Settings {
       customTargets: customTargets ?? this.customTargets,
       endpoint: clearEndpoint ? null : (endpoint ?? this.endpoint),
       theme: theme ?? this.theme,
+      accent: clearAccent ? null : (accent ?? this.accent),
+      pureBlack: pureBlack ?? this.pureBlack,
       autostart: autostart ?? this.autostart,
     );
   }
@@ -78,6 +91,8 @@ class Settings {
         'customTargets': [for (final t in customTargets) t.toJson()],
         'endpoint': endpoint?.toString(),
         'theme': theme.name,
+        'accent': accent == null ? null : colorToHex(accent!),
+        'pureBlack': pureBlack,
         'autostart': autostart,
       };
 
@@ -96,6 +111,10 @@ class Settings {
       customTargets: _customTargets(json['customTargets']),
       endpoint: WarpEndpoint.tryParse(json['endpoint'] as String?),
       theme: _enumByName(ThemeMode.values, json['theme']) ?? defaults.theme,
+      accent: colorFromHex(json['accent']),
+      pureBlack: json['pureBlack'] is bool
+          ? json['pureBlack'] as bool
+          : defaults.pureBlack,
       autostart: json['autostart'] is bool
           ? json['autostart'] as bool
           : defaults.autostart,
@@ -154,4 +173,17 @@ class SettingsStore {
     );
     await temp.rename(file.path);
   }
+}
+
+/// `#RRGGBB`, uppercase, as stored in the settings file.
+String colorToHex(Color color) =>
+    '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+/// Reads `#RRGGBB` or `RRGGBB` into an opaque colour, or null for anything
+/// else.
+Color? colorFromHex(Object? value) {
+  if (value is! String) return null;
+  final match = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(value.trim());
+  if (match == null) return null;
+  return Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
 }

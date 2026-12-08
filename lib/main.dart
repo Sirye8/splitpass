@@ -20,14 +20,12 @@ import 'engines/warp_setup.dart';
 import 'ui/app_model.dart';
 import 'ui/shell.dart';
 import 'ui/strings.dart';
+import 'ui/theme.dart';
 import 'warp/warp_client.dart';
 import 'warp/warp_store.dart';
 
 /// Shown under Settings → About.
 const appVersion = '0.1';
-
-/// Fallback seed when Windows doesn't report an accent color.
-const _seed = Color(0xFF3F6CDB);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -125,23 +123,19 @@ class SplitPassApp extends StatelessWidget {
 
   final AppModel model;
 
-  static ThemeData theme(ColorScheme? dynamic, Brightness brightness) {
-    final scheme = dynamic?.harmonized() ??
-        ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      visualDensity: VisualDensity.standard,
-      textSelectionTheme: TextSelectionThemeData(
-        selectionColor: scheme.primary.withValues(alpha: 0.3),
-        cursorColor: scheme.primary,
-      ),
-      scrollbarTheme: ScrollbarThemeData(
-        thumbColor: WidgetStatePropertyAll(scheme.outlineVariant),
-        radius: const Radius.circular(8),
-      ),
-    );
-  }
+  /// The theme for [brightness]; see [buildTheme].
+  static ThemeData theme(
+    ColorScheme? system,
+    Brightness brightness, {
+    Color? accent,
+    bool pureBlack = false,
+  }) =>
+      buildTheme(
+        brightness: brightness,
+        system: system,
+        accent: accent,
+        pureBlack: pureBlack,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -152,8 +146,11 @@ class SplitPassApp extends StatelessWidget {
           title: S.appName,
           debugShowCheckedModeBanner: false,
           themeMode: model.settings.theme,
-          theme: theme(light, Brightness.light),
-          darkTheme: theme(dark, Brightness.dark),
+          theme: theme(light, Brightness.light,
+              accent: model.settings.accent),
+          darkTheme: theme(dark, Brightness.dark,
+              accent: model.settings.accent,
+              pureBlack: model.settings.pureBlack),
           home: Shell(
             model: model,
             version: appVersion,

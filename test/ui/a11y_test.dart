@@ -22,8 +22,8 @@ const step = Duration(milliseconds: 50);
 /// Flutter's built-in accessibility checks, on every screen and in both
 /// themes: WCAG AA text contrast, 48px tap targets, labelled tap targets.
 void main() {
-  for (final dark in [false, true]) {
-    final theme = dark ? 'dark' : 'light';
+  for (final theme in ['light', 'dark', 'pure black']) {
+    final dark = theme != 'light';
 
     Future<(AppModel, FakeEngineController)> show(WidgetTester tester) async {
       tester.view.physicalSize = const Size(420, 640);
@@ -35,12 +35,18 @@ void main() {
         model.dispose();
         await engine.dispose();
       });
-      await tester.pumpWidget(MaterialApp(
-        theme: SplitPassApp.theme(null, Brightness.light),
-        darkTheme: SplitPassApp.theme(null, Brightness.dark),
-        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        home: Shell(model: model, version: '0.1', pickExe: () async => null),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SplitPassApp.theme(null, Brightness.light),
+          darkTheme: SplitPassApp.theme(
+            null,
+            Brightness.dark,
+            pureBlack: theme == 'pure black',
+          ),
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: Shell(model: model, version: '0.1', pickExe: () async => null),
+        ),
+      );
       await tester.pump();
       return (model, engine);
     }
@@ -100,10 +106,12 @@ void main() {
     final engine = FakeEngineController(startDelay: step, stopDelay: step);
     final model = AppModel(engine: engine, presets: [roblox])
       ..setPreset(roblox, true);
-    await tester.pumpWidget(MaterialApp(
-      theme: SplitPassApp.theme(null, Brightness.light),
-      home: Shell(model: model, version: '0.1', pickExe: () async => null),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SplitPassApp.theme(null, Brightness.light),
+        home: Shell(model: model, version: '0.1', pickExe: () async => null),
+      ),
+    );
     await tester.pump();
 
     // Tab until the disc's ink well has focus, then press Enter.

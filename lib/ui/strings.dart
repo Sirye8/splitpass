@@ -98,6 +98,24 @@ abstract final class S {
   static const themeSystem = 'System';
   static const themeLight = 'Light';
   static const themeDark = 'Dark';
+  static const pureBlack = 'Pure black';
+  static const pureBlackHelp =
+      'Dark mode uses true black. Looks best on OLED screens.';
+  static const accent = 'Accent colour';
+  static const accentWindows = 'Windows accent';
+  static const accentCustom = 'Custom colour';
+  static String accentNamed(String name) => '$name accent';
+  static const customColor = 'Custom colour';
+  static const hue = 'Hue';
+  static const strength = 'Colour strength';
+  static const brightness = 'Brightness';
+  static const hexLabel = 'Hex code';
+  static const hexInvalid = 'Use 6 hex digits, like #3F6CDB.';
+  static const previewButton = 'Button';
+  static const previewChip = 'Roblox';
+  static String colorPreview(String hex) => 'Preview, $hex';
+  static const cancel = 'Cancel';
+  static const useColor = 'Use colour';
   static const startup = 'Startup';
   static const startWithWindows = 'Start with Windows';
   static const startWithWindowsSoon = 'Coming in a later version';

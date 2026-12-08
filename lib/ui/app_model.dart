@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Color, ThemeMode;
 import 'package:flutter/foundation.dart';
 
 import '../core/profile.dart';
@@ -151,6 +151,13 @@ class AppModel extends ChangeNotifier {
   }
 
   void setTheme(ThemeMode theme) => _update(_settings.copyWith(theme: theme));
+
+  /// Sets the accent colour; null goes back to the Windows accent.
+  void setAccent(Color? accent) => _update(accent == null
+      ? _settings.copyWith(clearAccent: true)
+      : _settings.copyWith(accent: accent));
+
+  void setPureBlack(bool on) => _update(_settings.copyWith(pureBlack: on));
 
   void setStrategy(DpiStrategy strategy) =>
       _update(_settings.copyWith(strategy: strategy));

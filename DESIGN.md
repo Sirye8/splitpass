@@ -8,10 +8,11 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 
 ## Colour
 
-- **Source.** The Windows accent colour via `dynamic_color`, harmonised. Without it, the seed is `#3F6CDB`.
+- **Source.** The Windows accent colour via `dynamic_color`, harmonised. Without it, the seed is `#3F6CDB`. Settings can override it with one of eight ready-made accents or a custom colour; a picked accent is used as the seed as is, not harmonised. All of it lives in `ui/theme.dart`.
 - **Committed accent.** The accent owns two things only: the Connect disc when it's on, and the tunnel lane with its app chips. Everything else uses the scheme's tinted neutrals (`surfaceContainer*`, `onSurfaceVariant`), never a flat grey.
 - **Error.** `error` and `errorContainer` only. The disc, the broken lane and the error card share them, so a failure reads as one thing.
 - **Light and dark.** The theme follows Windows by default, with a System, Light or Dark choice in Settings. Both themes come from the same seed.
+- **Pure black.** An option for dark mode. `surface`, `surfaceDim` and `surfaceContainerLowest` become `#000000`; the higher container layers are the accent at 5 to 18% over black, so cards, the title bar and the navigation bar still step up from the background without turning grey. Light mode ignores it.
 
 ## Type
 
@@ -45,7 +46,9 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 | Check sheet | `home/check_sheet.dart` | Opened from "Check connection" under the card. One line per check with an icon and a word (Passed, Note, Problem), then Check again. |
 | Problem card | `home/home_page.dart` | Icon, title, one-sentence reason, then one next action. Used for errors and for "nothing picked yet". |
 | Apps list | `apps/apps_page.dart` | Preset switches with a monogram, "Add an app" (exe picker), a website field with inline validation, and an animated list of your own apps and sites. |
-| Settings | `settings/settings_page.dart` | Theme, Start with Windows (disabled until later), light mode method, a logs sheet you can select and copy from, About, and licenses. |
+| Settings | `settings/settings_page.dart` | Theme, pure black, accent colour, Start with Windows (disabled until later), light mode method, a logs sheet you can select and copy from, About, and licenses. |
+| Accent swatches | `settings/settings_page.dart` | 40 px circles in 48 px hit areas: Windows (shows the live accent), the presets, and Custom (a rainbow until a custom colour is picked). The chosen one gets a 3 px `onSurface` ring and a check, so the choice never depends on the swatch colour. |
+| Colour picker | `settings/color_picker.dart` | A dialog with a preview and two sample chips drawn from the resulting scheme, hue, strength and brightness sliders on gradient tracks (the thumb shows the current colour in a white ring), and a hex field that disables "Use colour" while it's invalid. |
 
 ## Motion
 

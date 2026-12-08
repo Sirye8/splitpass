@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../core/profile.dart';
 import '../app_model.dart';
 import '../strings.dart';
+import '../theme.dart';
+import 'color_picker.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.model, this.version = ''});
@@ -48,6 +50,13 @@ class SettingsPage extends StatelessWidget {
                 onSelectionChanged: (s) => model.setTheme(s.single),
               ),
             ),
+            SwitchListTile(
+              value: settings.pureBlack,
+              onChanged: model.setPureBlack,
+              title: const Text(S.pureBlack),
+              subtitle: const Text(S.pureBlackHelp),
+            ),
+            _AccentPicker(model: model),
             const _Header(S.startup),
             const SwitchListTile(
               value: false,
@@ -214,6 +223,146 @@ class _Header extends StatelessWidget {
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
             color: scheme.primary,
             fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Windows accent, the ready-made accents and a custom colour, as a row of
+/// round swatches. The chosen one carries a check mark.
+class _AccentPicker extends StatelessWidget {
+  const _AccentPicker({required this.model});
+
+  final AppModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = model.settings.accent;
+    final custom = accent != null && presetFor(accent) == null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.accent, style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 12),
+          Wrap(
+            children: [
+              _Swatch(
+                label: S.accentWindows,
+                selected: accent == null,
+                // The live Windows accent is what the theme shows right now
+                // when nothing is picked.
+                color: accent == null ? scheme.primary : null,
+                icon: Icons.desktop_windows_rounded,
+                onTap: () => model.setAccent(null),
+              ),
+              for (final preset in accentPresets)
+                _Swatch(
+                  label: S.accentNamed(preset.name),
+                  selected: accent?.toARGB32() == preset.color.toARGB32(),
+                  color: preset.color,
+                  onTap: () => model.setAccent(preset.color),
+                ),
+              _Swatch(
+                label: S.accentCustom,
+                selected: custom,
+                color: custom ? accent : null,
+                rainbow: !custom,
+                icon: custom ? null : Icons.colorize_rounded,
+                onTap: () async {
+                  final picked = await showColorPicker(
+                    context,
+                    accent ?? scheme.primary,
+                  );
+                  if (picked != null) model.setAccent(picked);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.color,
+    this.icon,
+    this.rainbow = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? color;
+  final IconData? icon;
+  final bool rainbow;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = color ?? scheme.surfaceContainerHighest;
+    // White or black, whichever reads on the swatch.
+    final ink = ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        // 48 px hit area around a 40 px circle, so swatches meet the
+        // tap-target guideline without looking oversized.
+        child: InkResponse(
+          onTap: onTap,
+          radius: 24,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: rainbow ? null : fill,
+                  gradient: rainbow
+                      ? const SweepGradient(
+                          colors: [
+                            Color(0xFFE53935),
+                            Color(0xFFFDD835),
+                            Color(0xFF43A047),
+                            Color(0xFF1E88E5),
+                            Color(0xFF8E24AA),
+                            Color(0xFFE53935),
+                          ],
+                        )
+                      : null,
+                  // A ring in the outline colour marks the chosen swatch, so it
+                  // reads without relying on the swatch colour itself.
+                  border: Border.all(
+                    color: selected ? scheme.onSurface : scheme.outlineVariant,
+                    width: selected ? 3 : 1,
+                  ),
+                ),
+                child: selected
+                    ? Icon(Icons.check_rounded, size: 20, color: ink)
+                    : icon == null
+                    ? null
+                    : Icon(icon, size: 18, color: rainbow ? Colors.white : ink),
+              ),
+            ),
           ),
         ),
       ),
