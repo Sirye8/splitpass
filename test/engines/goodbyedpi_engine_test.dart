@@ -82,6 +82,8 @@ void main() {
     late String winDivertState;
     late bool serviceRunning;
     late String tasklist;
+    late List<List<String>> scCalls;
+    late bool stopUnloads;
 
     GoodbyeDpiEngine engine({bool elevated = true}) => GoodbyeDpiEngine(
           engineFolder: engineFolder,
@@ -91,6 +93,10 @@ void main() {
           driverUnloadWait: const Duration(milliseconds: 50),
           runCommand: (exe, args) async {
             if (exe == 'sc' && args.last == 'WinDivert') {
+              scCalls.add(args);
+              if (args.first == 'stop' && stopUnloads) {
+                winDivertState = _stopped;
+              }
               return _result(winDivertState);
             }
             if (exe == 'sc') {
@@ -118,6 +124,8 @@ void main() {
       startedArgs = [];
       winDivertState = _stopped;
       serviceRunning = false;
+      stopUnloads = true;
+      scCalls = [];
       tasklist = 'INFO: No tasks are running which match the specified criteria.';
     });
     tearDown(() => temp.deleteSync(recursive: true));
@@ -143,13 +151,27 @@ void main() {
       await e.dispose();
     });
 
-    test('reports a driver that stays loaded', () async {
+    test('unloads a driver that stays loaded after the stop', () async {
       final e = engine();
       await e.start(profile);
       winDivertState = _running;
       await e.stop();
-      expect(e.current, EngineState.failed);
-      expect(e.failure, contains('WinDivert driver is still loaded'));
+      expect(e.current, EngineState.stopped);
+      expect(e.failure, isNull);
+      expect(scCalls, anyElement(equals(['stop', 'WinDivert'])));
+      await e.dispose();
+    });
+
+    test('a driver that refuses to unload is logged, not an error', () async {
+      final e = engine();
+      await e.start(profile);
+      winDivertState = _running;
+      stopUnloads = false;
+      await e.stop();
+      expect(e.current, EngineState.stopped);
+      expect(e.failure, isNull);
+      expect(e.recentLog.join(' '),
+          contains('WinDivert driver is still loaded'));
       await e.dispose();
     });
 
@@ -160,6 +182,7 @@ void main() {
       serviceRunning = true;
       await e.stop();
       expect(e.current, EngineState.stopped);
+      expect(scCalls, isNot(anyElement(equals(['stop', 'WinDivert']))));
       await e.dispose();
     });
 

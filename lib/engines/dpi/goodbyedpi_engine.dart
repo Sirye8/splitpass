@@ -156,7 +156,7 @@ class GoodbyeDpiEngine implements EngineController {
       // when started from its own folder.
       workingDirectory: engineFolder,
       startGrace: startGrace,
-      cleanupCheck: _driverLeftovers,
+      cleanupCheck: _unloadDriver,
       starter: _starter,
     );
     _supervisor = supervisor;
@@ -217,25 +217,29 @@ class GoodbyeDpiEngine implements EngineController {
     return tasks.stdout.toString().toLowerCase().contains('"goodbyedpi.exe"');
   }
 
-  /// The WinDivert driver unloads by itself once its last user exits. If it
-  /// is still running after [driverUnloadWait] and no other GoodbyeDPI is
-  /// around, something was left behind.
-  Future<List<String>> _driverLeftovers() async {
-    final deadline = DateTime.now().add(driverUnloadWait);
-    while (true) {
-      final state = serviceState(await _run('sc', ['query', 'WinDivert']));
-      if (state != 'RUNNING') return const [];
-      if (DateTime.now().isAfter(deadline)) break;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    }
+  /// WinDivert 2.x keeps its driver loaded after GoodbyeDPI exits, until
+  /// the service is stopped or Windows restarts. A loaded driver with no
+  /// user filters nothing, so this tidies up but never fails the stop.
+  Future<List<String>> _unloadDriver() async {
     if (await _otherGoodbyeDpiRunning()) {
       _forwardLog('WinDivert stays loaded because another GoodbyeDPI uses it');
       return const [];
     }
-    return const [
-      'the WinDivert driver is still loaded. Another program may be using '
-          'it; restarting Windows clears it',
-    ];
+    if (serviceState(await _run('sc', ['query', 'WinDivert'])) != 'RUNNING') {
+      return const [];
+    }
+    await _run('sc', ['stop', 'WinDivert']);
+    final deadline = DateTime.now().add(driverUnloadWait);
+    while (DateTime.now().isBefore(deadline)) {
+      final state = serviceState(await _run('sc', ['query', 'WinDivert']));
+      if (state != 'RUNNING' && state != 'STOP_PENDING') return const [];
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    const note = 'The WinDivert driver is still loaded. It does nothing on '
+        'its own and goes away when Windows restarts.';
+    _ownLog.add(note);
+    _forwardLog(note);
+    return const [];
   }
 
   void _forwardState(EngineState state) {
