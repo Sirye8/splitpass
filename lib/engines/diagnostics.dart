@@ -28,6 +28,10 @@ typedef HostLookup = Future<List<InternetAddress>> Function(String host);
 /// no answer.
 typedef WebGet = Future<(int, String)> Function(Uri url, Duration timeout);
 
+/// Windows' own connection probe. It is on no preset, so it shows whether
+/// everything that isn't picked still works while connected.
+final everydayUrl = Uri.http('www.msftconnecttest.com', '/connecttest.txt');
+
 Future<(int, String)> _webGet(Uri url, Duration timeout) async {
   final response = await http.get(url).timeout(timeout);
   return (response.statusCode, response.body);
@@ -80,7 +84,8 @@ class Diagnostics {
     ].take(maxSites).toList();
 
     final results = <CheckResult>[
-      for (final site in sites) ...await _site(site),
+      if (connected) await _everyday(),
+      for (final site in sites) ...await _site(site, mode),
     ];
     if (sites.isEmpty) {
       results.add(const CheckResult(CheckStatus.warn, 'No websites to test',
@@ -90,7 +95,23 @@ class Diagnostics {
     return results;
   }
 
-  Future<List<CheckResult>> _site(String host) async {
+  /// SplitPass must never cost the rest of the PC its connection.
+  Future<CheckResult> _everyday() async {
+    try {
+      final (status, _) = await _get(everydayUrl, timeout);
+      if (status < 500) {
+        return const CheckResult(CheckStatus.ok, 'Everyday sites work',
+            "Everything you didn't pick keeps its normal connection.");
+      }
+    } catch (_) {
+      // Reported below.
+    }
+    return const CheckResult(CheckStatus.fail, "Everyday sites don't open",
+        'SplitPass may be getting in the way of your normal connection. '
+            'Disconnect, and send the logs from Settings with a bug report.');
+  }
+
+  Future<List<CheckResult>> _site(String host, Mode mode) async {
     try {
       final addresses = await _lookup(host).timeout(timeout);
       if (addresses.isEmpty) throw const SocketException('no addresses');
@@ -113,7 +134,11 @@ class Diagnostics {
     } on TimeoutException {
       return [
         CheckResult(CheckStatus.fail, "$host doesn't answer",
-            'No answer within ${timeout.inSeconds} s. It looks blocked.'),
+            mode == Mode.light
+                ? 'No answer within ${timeout.inSeconds} s. It looks '
+                    "blocked by address, which light mode can't get "
+                    'around. Try full mode.'
+                : 'No answer within ${timeout.inSeconds} s. It looks blocked.'),
       ];
     } catch (_) {
       return [

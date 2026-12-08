@@ -15,6 +15,7 @@ void main() {
     Map<String, Object> pages = const {},
     String trace = 'loc=NL\nwarp=on\n',
     bool resolve = true,
+    bool everyday = true,
   }) =>
       Diagnostics(
         timeout: const Duration(milliseconds: 50),
@@ -22,6 +23,10 @@ void main() {
             resolve ? [InternetAddress('1.2.3.4')] : <InternetAddress>[],
         get: (url, timeout) async {
           if (url.path == '/cdn-cgi/trace') return (200, trace);
+          if (url == everydayUrl) {
+            if (!everyday) throw TimeoutException('down');
+            return (200, 'ok');
+          }
           final page = pages[url.host];
           if (page is int) return (page, '');
           if (page is Exception) throw page;
@@ -32,24 +37,24 @@ void main() {
   test('a site that answers passes', () async {
     final results = await make(pages: {'roblox.com': 200})
         .run(targets: [roblox], mode: Mode.light, connected: true);
-    expect(results.single.status, CheckStatus.ok);
-    expect(results.single.title, 'roblox.com opens');
+    expect(results.map((r) => r.title),
+        ['Everyday sites work', 'roblox.com opens']);
   });
 
   test('blocked sites fail with a plain reason', () async {
     final slow = await make()
         .run(targets: [roblox], mode: Mode.light, connected: true);
-    expect(slow.single.status, CheckStatus.fail);
-    expect(slow.single.detail, contains('looks blocked'));
+    expect(slow.last.status, CheckStatus.fail);
+    expect(slow.last.detail, contains('Try full mode'));
 
     final cut = await make(
             pages: {'roblox.com': const SocketException('reset')})
         .run(targets: [roblox], mode: Mode.light, connected: true);
-    expect(cut.single.title, "roblox.com doesn't open");
+    expect(cut.last.title, "roblox.com doesn't open");
 
     final noName = await make(resolve: false)
         .run(targets: [roblox], mode: Mode.light, connected: true);
-    expect(noName.single.title, "Can't find roblox.com");
+    expect(noName.last.title, "Can't find roblox.com");
   });
 
   test('full mode checks WARP and warns about the home country', () async {
@@ -79,6 +84,13 @@ void main() {
         .run(targets: [roblox], mode: Mode.full, connected: true);
     expect(results.last.title, 'Not going through WARP');
     expect(results.last.status, CheckStatus.fail);
+  });
+
+  test('a connection that breaks everyday sites fails the check', () async {
+    final results = await make(pages: {'roblox.com': 200}, everyday: false)
+        .run(targets: [roblox], mode: Mode.full, connected: true);
+    expect(results.first.title, "Everyday sites don't open");
+    expect(results.first.status, CheckStatus.fail);
   });
 
   test('programs only, not connected: says what it can and cannot test',
