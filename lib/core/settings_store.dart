@@ -10,7 +10,7 @@ import 'targets.dart';
 /// The user's choices, saved as JSON in `%APPDATA%\SplitPass\settings.json`.
 class Settings {
   Settings({
-    this.mode = Mode.light,
+    this.mode = Mode.full,
     this.strategy = DpiStrategy.mode9,
     Iterable<String> enabledPresets = const [],
     Iterable<Target> customTargets = const [],

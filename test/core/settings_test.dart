@@ -74,7 +74,7 @@ void main() {
         'theme': 'neon',
         'autostart': 'yes',
       });
-      expect(settings.mode, Mode.light);
+      expect(settings.mode, Mode.full);
       expect(settings.strategy, DpiStrategy.mode9);
       expect(settings.enabledPresets, isEmpty);
       expect(settings.customTargets.map((t) => t.id), ['ok']);
