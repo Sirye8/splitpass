@@ -24,6 +24,17 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      # The golden config must load in the pinned sing-box, so a format change
+      # in sing-box can't slip past the tests.
+      - name: Check the sing-box config
+        env:
+          SING_BOX: sing-box-1.12.25-linux-amd64
+          SING_BOX_SHA256: a1ec76e2b6b139eb747a1b1ebee7d14b8d4be5a833596cad8070a31ef960301f
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/sb.tar.gz" "https://github.com/SagerNet/sing-box/releases/download/v1.12.25/$SING_BOX.tar.gz"
+          echo "$SING_BOX_SHA256  $RUNNER_TEMP/sb.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/sb.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/$SING_BOX/sing-box" check -c test/fixtures/singbox_golden.json
 
   # flutter build windows only runs on Windows. Pinned to 2022 because Flutter 3.35
   # does not detect the newer Visual Studio on windows-latest.

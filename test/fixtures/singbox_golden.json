@@ -1,0 +1,119 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": false
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "https",
+        "tag": "cf",
+        "server": "1.1.1.1",
+        "detour": "warp"
+      },
+      {
+        "type": "local",
+        "tag": "local"
+      }
+    ],
+    "rules": [
+      {
+        "domain_suffix": [
+          "discord.gg",
+          "roblox.com"
+        ],
+        "action": "route",
+        "server": "cf"
+      }
+    ],
+    "final": "local"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "SplitPass",
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "strict_route": true,
+      "stack": "system"
+    }
+  ],
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "warp",
+      "mtu": 1280,
+      "address": [
+        "172.16.0.2/32",
+        "2606:4700:110:8a36::2/128"
+      ],
+      "private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "peers": [
+        {
+          "address": "engage.cloudflareclient.com",
+          "port": 2408,
+          "public_key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+          "allowed_ips": [
+            "0.0.0.0/0",
+            "::/0"
+          ],
+          "reserved": [
+            1,
+            2,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "local",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "process_name": [
+          "discord.exe",
+          "robloxplayerbeta.exe"
+        ],
+        "action": "route",
+        "outbound": "warp"
+      },
+      {
+        "domain_suffix": [
+          "discord.gg",
+          "roblox.com"
+        ],
+        "action": "route",
+        "outbound": "warp"
+      },
+      {
+        "process_name": [
+          "splitpass.exe"
+        ],
+        "domain_suffix": [
+          "cloudflare.com"
+        ],
+        "action": "route",
+        "outbound": "warp"
+      }
+    ],
+    "final": "direct"
+  }
+}
