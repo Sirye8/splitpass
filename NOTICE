@@ -32,6 +32,10 @@ in the licenses/ folder.
 
 The exact versions and SHA-256 hashes are pinned in tools/engines.json.
 
+The app and tray icons are drawn from the call_split glyph of Material Icons,
+Copyright (c) Google. Apache License 2.0.
+<https://github.com/google/material-design-icons>
+
 The idea of routing only selected applications through Cloudflare WARP comes
 from SplitWire-Turkey by cagritaskn <https://github.com/cagritaskn/SplitWire-Turkey>.
 No code from that project is used.
