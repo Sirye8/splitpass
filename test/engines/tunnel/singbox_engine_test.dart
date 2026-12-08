@@ -92,7 +92,7 @@ void main() {
     expect(remembered, [warpEndpoints.first]);
     expect(args.single, ['run', '-c', 'stdin', '--disable-color']);
     final config = started.single.stdinText;
-    expect(config, contains('robloxplayerbeta.exe'));
+    expect(config, contains(r'robloxplayerbeta\\.exe'));
     expect(config, contains(identity.privateKey));
     expect(
         temp.listSync(recursive: true).map((f) => f.path),

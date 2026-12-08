@@ -12,10 +12,12 @@
         "detour": "warp"
       },
       {
-        "type": "local",
-        "tag": "local"
+        "type": "udp",
+        "tag": "plain",
+        "server": "1.1.1.1"
       }
     ],
+    "strategy": "ipv4_only",
     "rules": [
       {
         "domain_suffix": [
@@ -26,7 +28,7 @@
         "server": "cf"
       }
     ],
-    "final": "local"
+    "final": "plain"
   },
   "inbounds": [
     {
@@ -78,7 +80,7 @@
   ],
   "route": {
     "auto_detect_interface": true,
-    "default_domain_resolver": "local",
+    "default_domain_resolver": "plain",
     "rules": [
       {
         "action": "sniff"
@@ -88,9 +90,8 @@
         "action": "hijack-dns"
       },
       {
-        "process_name": [
-          "discord.exe",
-          "robloxplayerbeta.exe"
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:discord\\.exe|robloxplayerbeta\\.exe)$"
         ],
         "action": "route",
         "outbound": "warp"
@@ -104,8 +105,8 @@
         "outbound": "warp"
       },
       {
-        "process_name": [
-          "splitpass.exe"
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:splitpass\\.exe)$"
         ],
         "domain_suffix": [
           "cloudflare.com"

@@ -65,8 +65,23 @@ void main() {
         .cast<Map<String, Object?>>();
     expect(
         siteRules.where((r) =>
-            r.containsKey('process_name') && !r.containsKey('domain_suffix')),
+            r.containsKey('process_path_regex') &&
+            !r.containsKey('domain_suffix')),
         isEmpty);
+  });
+
+  test('programs match by file name, whatever the case', () {
+    final pattern = processPathRegex(['robloxplayerbeta.exe', 'a+b.exe']);
+    expect(pattern, startsWith('(?i)'));
+    // Dart has no inline (?i); the flag stands in for it here.
+    final re = RegExp(pattern.substring(4), caseSensitive: false);
+    expect(
+        re.hasMatch(r'C:\Users\x\AppData\Local\Roblox\Versions\v1\RobloxPlayerBeta.exe'),
+        isTrue);
+    expect(re.hasMatch(r'C:\Games\a+b.exe'), isTrue);
+    expect(re.hasMatch(r'C:\Games\NotRobloxPlayerBeta.exe'), isFalse);
+    expect(re.hasMatch(r'C:\Games\robloxplayerbeta.exe.bak'), isFalse);
+    expect(re.hasMatch(r'C:\Games\aab.exe'), isFalse);
   });
 
   test('everything else goes direct and the tunnel never loops', () {

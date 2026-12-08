@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../core/profile.dart';
 import '../../core/targets.dart';
 import '../../warp/warp_identity.dart';
+import '../dpi/goodbyedpi_engine.dart' show dnsV4;
 
 /// The name of the TUN adapter sing-box creates. Fixed, so a leftover
 /// adapter can be found after a stop.
@@ -18,6 +19,17 @@ const traceUrl = 'https://www.cloudflare.com/cdn-cgi/trace';
 
 /// The app's own executable name, lowercase, as sing-box sees it.
 const selfProcess = 'splitpass.exe';
+
+/// A sing-box `process_path_regex` that matches any of [names] as the
+/// program's file name, ignoring case. `process_name` would compare the
+/// exact bytes, and Windows reports `RobloxPlayerBeta.exe` while the
+/// profile holds `robloxplayerbeta.exe`.
+String processPathRegex(Iterable<String> names) {
+  final escaped =
+      names.map((n) => n.replaceAllMapped(RegExp(r'[.^$+(){}\[\]]'),
+          (m) => '\\${m[0]}'));
+  return '(?i)(?:^|[\\\\/])(?:${escaped.join('|')})\$';
+}
 
 /// Builds the sing-box 1.12 config for full mode: a TUN adapter catches all
 /// traffic, the profile's programs and domains go through the WARP
@@ -40,13 +52,19 @@ Map<String, Object?> singBoxConfig({
     'dns': {
       'servers': [
         {'type': 'https', 'tag': 'cf', 'server': '1.1.1.1', 'detour': 'warp'},
-        {'type': 'local', 'tag': 'local'},
+        // Not the `local` type: on Windows it asked the network's own DNS
+        // server from behind the tunnel, and every lookup on the PC timed
+        // out.
+        {'type': 'udp', 'tag': 'plain', 'server': dnsV4},
       ],
+      // The tunnel offers an IPv6 route, but many home networks have no
+      // IPv6. Apps handed an IPv6 address then couldn't connect at all.
+      'strategy': 'ipv4_only',
       'rules': [
         if (domains.isNotEmpty)
           {'domain_suffix': domains, 'action': 'route', 'server': 'cf'},
       ],
-      'final': 'local',
+      'final': 'plain',
     },
     'inbounds': [
       {
@@ -86,19 +104,23 @@ Map<String, Object?> singBoxConfig({
     'route': {
       // Without this the WireGuard packets would loop back into the TUN.
       'auto_detect_interface': true,
-      // Resolves the WARP endpoint's host name with the system resolver.
-      'default_domain_resolver': 'local',
+      // Resolves the WARP endpoint's host name.
+      'default_domain_resolver': 'plain',
       'rules': [
         {'action': 'sniff'},
         {'protocol': 'dns', 'action': 'hijack-dns'},
         if (processes.isNotEmpty)
-          {'process_name': processes, 'action': 'route', 'outbound': 'warp'},
+          {
+            'process_path_regex': [processPathRegex(processes)],
+            'action': 'route',
+            'outbound': 'warp',
+          },
         if (domains.isNotEmpty)
           {'domain_suffix': domains, 'action': 'route', 'outbound': 'warp'},
         // The app's own health check and diagnostics. Both conditions must
         // match, so nothing else from the app is tunneled.
         {
-          'process_name': [selfProcess],
+          'process_path_regex': [processPathRegex([selfProcess])],
           'domain_suffix': ['cloudflare.com'],
           'action': 'route',
           'outbound': 'warp',
