@@ -19,6 +19,8 @@ class Settings {
     this.accent,
     this.pureBlack = false,
     this.autostart = false,
+    this.closeToTray = true,
+    this.connectOnStart = false,
   })  : enabledPresets = Set.unmodifiable(enabledPresets),
         customTargets = List.unmodifiable(customTargets);
 
@@ -40,7 +42,15 @@ class Settings {
 
   /// Dark mode uses true black surfaces instead of dark grey.
   final bool pureBlack;
+
+  /// Start (hidden, in the tray) when you sign in to Windows.
   final bool autostart;
+
+  /// The close button hides the window to the tray instead of quitting.
+  final bool closeToTray;
+
+  /// Connect as soon as the app starts.
+  final bool connectOnStart;
 
   /// The targets that apply right now: the enabled presets plus every custom
   /// target. Preset ids that no longer exist are skipped.
@@ -69,6 +79,8 @@ class Settings {
     bool clearAccent = false,
     bool? pureBlack,
     bool? autostart,
+    bool? closeToTray,
+    bool? connectOnStart,
   }) {
     return Settings(
       mode: mode ?? this.mode,
@@ -80,6 +92,8 @@ class Settings {
       accent: clearAccent ? null : (accent ?? this.accent),
       pureBlack: pureBlack ?? this.pureBlack,
       autostart: autostart ?? this.autostart,
+      closeToTray: closeToTray ?? this.closeToTray,
+      connectOnStart: connectOnStart ?? this.connectOnStart,
     );
   }
 
@@ -94,6 +108,8 @@ class Settings {
         'accent': accent == null ? null : colorToHex(accent!),
         'pureBlack': pureBlack,
         'autostart': autostart,
+        'closeToTray': closeToTray,
+        'connectOnStart': connectOnStart,
       };
 
   /// Reads settings, falling back to the default for any value that is
@@ -118,6 +134,12 @@ class Settings {
       autostart: json['autostart'] is bool
           ? json['autostart'] as bool
           : defaults.autostart,
+      closeToTray: json['closeToTray'] is bool
+          ? json['closeToTray'] as bool
+          : defaults.closeToTray,
+      connectOnStart: json['connectOnStart'] is bool
+          ? json['connectOnStart'] as bool
+          : defaults.connectOnStart,
     );
   }
 

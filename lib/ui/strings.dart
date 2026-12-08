@@ -16,6 +16,7 @@ abstract final class S {
   static const connecting = 'Connecting';
   static const connected = 'Connected';
   static const disconnecting = 'Stopping';
+  static const disconnect = 'Disconnect';
   static const retry = 'Try again';
   static const connectHint = 'Turns on SplitPass for the apps you picked';
   static const disconnectHint = 'Turns SplitPass off';
@@ -118,7 +119,19 @@ abstract final class S {
   static const useColor = 'Use colour';
   static const startup = 'Startup';
   static const startWithWindows = 'Start with Windows';
-  static const startWithWindowsSoon = 'Coming in a later version';
+  static const startWithWindowsHelp =
+      'Opens in the tray when you sign in, without an admin prompt.';
+  static const connectOnStart = 'Connect when it opens';
+  static const connectOnStartHelp =
+      'Turns SplitPass on as soon as it starts, with your last mode.';
+  static const closeToTray = 'Keep running in the tray';
+  static const closeToTrayHelp =
+      'Closing the window leaves SplitPass in the tray. Quit from its menu.';
+
+  // Tray
+  static const trayOpen = 'Open SplitPass';
+  static const trayQuit = 'Quit SplitPass';
+  static String trayTooltip(String status) => 'SplitPass: $status';
   static const advanced = 'Advanced';
   static const strategy = 'Light mode method';
   static const strategyHelp =

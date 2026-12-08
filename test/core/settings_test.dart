@@ -70,6 +70,8 @@ void main() {
         theme: ThemeMode.dark,
         autostart: true,
         accent: const Color(0xFF00897B),
+        closeToTray: false,
+        connectOnStart: true,
         pureBlack: true,
       );
       final back = Settings.fromJson(settings.toJson());

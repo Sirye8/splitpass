@@ -46,8 +46,9 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 | Check sheet | `home/check_sheet.dart` | Opened from "Check connection" under the card. One line per check with an icon and a word (Passed, Note, Problem), then Check again. |
 | Problem card | `home/home_page.dart` | Icon, title, one-sentence reason, then one next action. Used for errors and for "nothing picked yet". |
 | Apps list | `apps/apps_page.dart` | Preset switches with a monogram, "Add an app" (exe picker), a website field with inline validation, and an animated list of your own apps and sites. |
-| Settings | `settings/settings_page.dart` | Theme, pure black, accent colour, Start with Windows (disabled until later), light mode method, a logs sheet you can select and copy from, About, and licenses. |
+| Settings | `settings/settings_page.dart` | Theme, pure black, accent colour, Start with Windows, Connect when it opens, Keep running in the tray, light mode method, a logs sheet you can select and copy from, About, and licenses. |
 | Accent swatches | `settings/settings_page.dart` | 40 px circles in 48 px hit areas: Windows (shows the live accent), the presets, and Custom (a rainbow until a custom colour is picked). The chosen one gets a 3 px `onSurface` ring and a check, so the choice never depends on the swatch colour. |
+| Tray | `tray.dart` | Grey icon while off, blue while on, both the app glyph on a rounded square so they read on light and dark taskbars. Tooltip gives the status; the menu has Open, Connect or Disconnect, and Quit. |
 | Colour picker | `settings/color_picker.dart` | A dialog with a preview and two sample chips drawn from the resulting scheme, hue, strength and brightness sliders on gradient tracks (the thumb shows the current colour in a white ring), and a hex field that disables "Use colour" while it's invalid. |
 
 ## Motion

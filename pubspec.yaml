@@ -34,3 +34,4 @@ flutter:
     - assets/presets/
     # The engine pins, checked before an engine runs as administrator.
     - tools/engines.json
+    - assets/tray/

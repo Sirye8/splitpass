@@ -58,11 +58,31 @@ class SettingsPage extends StatelessWidget {
             ),
             _AccentPicker(model: model),
             const _Header(S.startup),
-            const SwitchListTile(
-              value: false,
-              onChanged: null,
-              title: Text(S.startWithWindows),
-              subtitle: Text(S.startWithWindowsSoon),
+            SwitchListTile(
+              value: settings.autostart,
+              onChanged: model.autostartBusy
+                  ? null
+                  : (on) async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final error = await model.setAutostart(on);
+                      if (error != null) {
+                        messenger.showSnackBar(SnackBar(content: Text(error)));
+                      }
+                    },
+              title: const Text(S.startWithWindows),
+              subtitle: const Text(S.startWithWindowsHelp),
+            ),
+            SwitchListTile(
+              value: settings.connectOnStart,
+              onChanged: model.setConnectOnStart,
+              title: const Text(S.connectOnStart),
+              subtitle: const Text(S.connectOnStartHelp),
+            ),
+            SwitchListTile(
+              value: settings.closeToTray,
+              onChanged: model.setCloseToTray,
+              title: const Text(S.closeToTray),
+              subtitle: const Text(S.closeToTrayHelp),
             ),
             const _Header(S.advanced),
             ListTile(

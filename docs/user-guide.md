@@ -37,12 +37,20 @@ Changes made while you're connected apply the next time you connect.
 ## Settings
 
 - **Appearance.** System, Light or Dark. **Pure black** makes dark mode use true black, which looks best on OLED screens. **Accent colour** follows Windows by default. Pick one of the eight ready-made colours, or **Custom colour** to choose any colour with the sliders or a hex code.
-- **Start with Windows.** Not available yet.
+- **Start with Windows.** SplitPass opens in the tray when you sign in, without an admin prompt. It does this with a Task Scheduler task named `SplitPass`, which runs with the highest rights you have. Turning the switch off deletes the task.
+- **Connect when it opens.** Turns SplitPass on as soon as it starts, in the mode you used last. Together with Start with Windows, your apps are unblocked from sign-in on.
+- **Keep running in the tray.** On by default. The close button hides the window and SplitPass stays connected in the tray. Turn it off to make the close button quit.
 - **Light mode method.** If websites still don't load in light mode, try the next method: Standard (`-9`), then Alternative (`-7`), then Compatible (`-5`).
 - **View logs.** What the engines printed. Use **Copy** to paste it into a bug report.
 - **About** and **Licenses.** The version, and the licenses of SplitPass and everything it bundles.
 
 Settings are saved in `%APPDATA%\SplitPass\settings.json`.
+
+## The tray
+
+The tray icon is blue while SplitPass is on and grey while it's off. Point at it to see the status. Click it to open the window, or right-click it for **Open SplitPass**, **Connect** or **Disconnect**, and **Quit SplitPass**. Quitting disconnects first.
+
+Only one SplitPass runs at a time. Opening it again brings the running one to the front.
 
 ## When something fails
 
@@ -64,4 +72,4 @@ If a site still doesn't load:
 
 ## Uninstall
 
-Close SplitPass and delete its folder. To remove your settings and WARP identity too, delete `%APPDATA%\SplitPass`.
+Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings and WARP identity too, delete `%APPDATA%\SplitPass`.

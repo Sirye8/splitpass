@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/autostart.dart';
 import 'core/integrity.dart';
 import 'core/paths.dart';
 import 'core/settings_store.dart';
@@ -13,7 +14,6 @@ import 'core/targets.dart';
 import 'engines/conflicts.dart';
 import 'engines/diagnostics.dart';
 import 'engines/dpi/goodbyedpi_engine.dart';
-import 'engines/engine.dart';
 import 'engines/mode_engine.dart';
 import 'engines/tunnel/singbox_engine.dart';
 import 'engines/warp_setup.dart';
@@ -21,14 +21,17 @@ import 'ui/app_model.dart';
 import 'ui/shell.dart';
 import 'ui/strings.dart';
 import 'ui/theme.dart';
+import 'ui/tray.dart';
 import 'warp/warp_client.dart';
 import 'warp/warp_store.dart';
 
 /// Shown under Settings → About.
 const appVersion = '0.1';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The start-up task starts the app hidden in the tray.
+  final hidden = args.contains(Autostart.trayArgument);
   if (Platform.isWindows) {
     await windowManager.ensureInitialized();
     const size = Size(420, 640);
@@ -44,8 +47,10 @@ Future<void> main() async {
       () async {
         await windowManager.setResizable(false);
         await windowManager.setMaximizable(false);
-        await windowManager.show();
-        await windowManager.focus();
+        if (!hidden) {
+          await windowManager.show();
+          await windowManager.focus();
+        }
       },
     );
   }
@@ -85,37 +90,14 @@ Future<void> main() async {
     settings: await store.load(),
     store: store,
     diagnostics: Diagnostics(),
+    autostart: Platform.isWindows ? Autostart() : null,
   );
 
-  if (Platform.isWindows) {
-    // Every way of closing (the X, Alt+F4, the taskbar) stops the engine
-    // first, so the tunnel adapter and the WinDivert driver go away cleanly.
-    await windowManager.setPreventClose(true);
-    windowManager.addListener(_StopOnClose(engine));
-  }
+  if (Platform.isWindows) await AppTray(model).init();
   runApp(SplitPassApp(model: model));
-}
 
-class _StopOnClose with WindowListener {
-  _StopOnClose(this.engine);
-
-  final EngineController engine;
-  bool _closing = false;
-
-  @override
-  Future<void> onWindowClose() async {
-    if (_closing) return;
-    _closing = true;
-    try {
-      await windowManager.hide();
-      await engine.stop().timeout(const Duration(seconds: 10));
-    } catch (_) {
-      // A slow or failing stop must not keep the app alive; the Job Object
-      // takes the engines down with it.
-    } finally {
-      await windowManager.destroy();
-    }
-  }
+  unawaited(model.refreshAutostart());
+  if (model.settings.connectOnStart) unawaited(model.toggleConnection());
 }
 
 class SplitPassApp extends StatelessWidget {

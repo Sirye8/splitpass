@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' show Color, ThemeMode;
 import 'package:flutter/foundation.dart';
 
+import '../core/autostart.dart';
 import '../core/profile.dart';
 import '../core/settings_store.dart';
 import '../core/targets.dart';
@@ -24,6 +25,7 @@ class AppModel extends ChangeNotifier {
     Settings? settings,
     this.store,
     this.diagnostics,
+    this.autostart,
     DateTime Function()? clock,
   }) : _settings = settings ?? Settings(),
        _clock = clock ?? DateTime.now {
@@ -37,6 +39,10 @@ class AppModel extends ChangeNotifier {
 
   /// Runs the Check sheet. Null hides the Check button.
   final Diagnostics? diagnostics;
+
+  /// Sets up Start with Windows. When null (in tests), the switch only
+  /// remembers the choice.
+  final Autostart? autostart;
   final DateTime Function() _clock;
 
   Settings _settings;
@@ -153,11 +159,51 @@ class AppModel extends ChangeNotifier {
   void setTheme(ThemeMode theme) => _update(_settings.copyWith(theme: theme));
 
   /// Sets the accent colour; null goes back to the Windows accent.
-  void setAccent(Color? accent) => _update(accent == null
-      ? _settings.copyWith(clearAccent: true)
-      : _settings.copyWith(accent: accent));
+  void setAccent(Color? accent) => _update(
+    accent == null
+        ? _settings.copyWith(clearAccent: true)
+        : _settings.copyWith(accent: accent),
+  );
 
   void setPureBlack(bool on) => _update(_settings.copyWith(pureBlack: on));
+
+  void setCloseToTray(bool on) => _update(_settings.copyWith(closeToTray: on));
+
+  void setConnectOnStart(bool on) =>
+      _update(_settings.copyWith(connectOnStart: on));
+
+  bool _autostartBusy = false;
+
+  /// True while the start-up task is being changed.
+  bool get autostartBusy => _autostartBusy;
+
+  /// Turns Start with Windows on or off. The choice is saved only when
+  /// Windows accepted it; otherwise the error message comes back.
+  Future<String?> setAutostart(bool on) async {
+    if (_autostartBusy) return null;
+    _autostartBusy = true;
+    notifyListeners();
+    try {
+      final task = autostart;
+      final error = task == null
+          ? null
+          : on
+          ? await task.enable()
+          : await task.disable();
+      if (error == null) _update(_settings.copyWith(autostart: on));
+      return error;
+    } finally {
+      _autostartBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// At start: rewrites the start-up task so it points at this copy of the
+  /// app, in case its folder moved since the task was made.
+  Future<void> refreshAutostart() async {
+    final task = autostart;
+    if (task != null && _settings.autostart) await task.enable();
+  }
 
   void setStrategy(DpiStrategy strategy) =>
       _update(_settings.copyWith(strategy: strategy));

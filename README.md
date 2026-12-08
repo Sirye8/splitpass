@@ -31,6 +31,7 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 - **No account to set up.** SplitPass registers a free WARP identity the first time you connect and keeps it encrypted on your PC.
 - **Says what's wrong.** Check connection tests each site and the tunnel, and errors come in plain words with one next step.
 - **Checks its own engines.** Every engine file is checked against pinned SHA-256 hashes before it runs.
+- **Stays out of the way.** Lives in the tray, can start when you sign in and connect on its own.
 - **Themes.** Light, dark or pure black, with the Windows accent, eight ready-made colours or any colour you pick.
 
 ## Screenshots
@@ -70,7 +71,7 @@ To check the download, compare its hash with the `.sha256` file from the release
 Get-FileHash .\splitpass-windows-x64.zip -Algorithm SHA256
 ```
 
-There is no installer. To remove SplitPass, close it and delete its folder, and `%APPDATA%\SplitPass` if you want your settings gone too.
+There is no installer. To remove SplitPass, turn off Start with Windows in Settings, quit it from the tray and delete its folder, and `%APPDATA%\SplitPass` if you want your settings gone too.
 
 ## Usage
 
