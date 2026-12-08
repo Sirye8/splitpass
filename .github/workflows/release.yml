@@ -1,0 +1,58 @@
+name: Release
+
+# Pushing a vMAJOR.MINOR tag builds the portable zip and attaches it, with its
+# checksum, to a draft release. Publishing the draft stays a manual step.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # Same runner as CI: Flutter 3.35 does not detect the newer Visual Studio
+    # on windows-latest.
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.35.5
+          cache: true
+      - name: Check the tag matches the app version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $pubspec = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+)\.(\d+)\.').Matches[0].Groups
+          $app = (Select-String -Path lib/main.dart -Pattern "appVersion = '([^']+)'").Matches[0].Groups[1].Value
+          $want = "v$($pubspec[1].Value).$($pubspec[2].Value)"
+          if ($tag -ne $want -or "v$app" -ne $tag) {
+            throw "Tag $tag doesn't match pubspec ($want) and appVersion (v$app)."
+          }
+          if (-not (Test-Path ".github/release-notes/$tag.md")) {
+            throw "Write .github/release-notes/$tag.md first."
+          }
+      - name: Get packages
+        run: flutter pub get
+      - name: Test
+        run: flutter test
+      - name: Fetch engines
+        run: ./tools/fetch_engines.ps1
+      - name: Build release
+        run: flutter build windows --release
+      - name: Package
+        run: ./tools/package.ps1
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          gh release create $tag --repo '${{ github.repository }}' --draft --verify-tag `
+            --title $tag --notes-file ".github/release-notes/$tag.md" `
+            dist/splitpass-windows-x64.zip dist/splitpass-windows-x64.zip.sha256
