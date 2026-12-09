@@ -180,9 +180,10 @@ class Diagnostics {
           loc == null ? 'The tunnel works.' : 'The tunnel works and exits in $loc.'),
       if (loc != null && loc == _home)
         CheckResult(CheckStatus.warn, 'WARP exits in your own country',
-            'Some apps decide what to allow from the country, so features '
-                'like voice may stay off. Reconnecting can pick another '
-                'endpoint; if it stays the same, a full VPN is the fix.'),
+            'Apps still see your country. Roblox may refuse some games '
+                '(error 524) or hide them from search, and voice may stay '
+                'off. WARP places its exits near you, so reconnecting rarely '
+                'changes this; a VPN with an exit abroad does.'),
     ];
   }
 }

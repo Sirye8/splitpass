@@ -118,9 +118,16 @@ Turn it off before you connect in full mode. Two tunnels fight over the same tra
 </details>
 
 <details>
+<summary><b>Roblox says "You do not have permission to join this experience" (error 524), or games are missing.</b></summary>
+
+Roblox decides which games you can join and find from the country your connection seems to come from. Cloudflare places WARP's exits in or near your own country, so Roblox still sees your country through the tunnel. Check connection shows where WARP exits and warns when it's your own country. SplitPass can't change that; only a VPN with an exit abroad can.
+
+</details>
+
+<details>
 <summary><b>Voice chat or game servers feel far away.</b></summary>
 
-WARP picks its exit itself, and it may be in another country. Check connection shows which one. Games that pick a server by region may place you near that exit, not near you. SplitPass tries the WARP endpoints in turn and remembers the one that worked, so reconnecting sometimes helps.
+WARP picks its exit itself, usually near you but not always in your own city. Check connection shows which one. Games that pick a server by region may place you near that exit, not near you. SplitPass tries the WARP endpoints in turn and remembers the one that worked, so reconnecting sometimes helps.
 
 </details>
 
