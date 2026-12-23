@@ -3,6 +3,7 @@
   "name": "Roblox",
   "processes": [
     "RobloxPlayerBeta.exe",
+    "RobloxPlayerInstaller.exe",
     "RobloxPlayerLauncher.exe",
     "RobloxStudioBeta.exe",
     "RobloxStudioLauncherBeta.exe",
