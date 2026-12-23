@@ -92,7 +92,9 @@ class Autostart {
   /// the tray. Battery and run-time limits are off, so it is never skipped
   /// on a laptop or stopped after three days.
   String taskXml() {
-    final folder = File(executable).parent.path;
+    // Always a Windows path, also when the tests run on Linux.
+    final folder =
+        executable.substring(0, executable.lastIndexOf(RegExp(r'[\\/]')));
     return '''<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
