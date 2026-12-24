@@ -21,3 +21,6 @@ Thumbs.db
 
 # Release packages from tools/package.ps1
 /dist/
+
+# Rust
+/target/

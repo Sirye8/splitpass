@@ -1,0 +1,23 @@
+//! SplitPass gets blocked apps working again and leaves the rest of the PC alone.
+pub mod config;
+pub mod secret;
+pub mod targets;
+
+#[cfg(test)]
+pub mod testing {
+    use std::path::PathBuf;
+    /// A folder of its own for one test, removed afterwards.
+    pub struct Dir(pub PathBuf);
+    impl Dir {
+        pub fn new(name: &str) -> Dir {
+            let d = std::env::temp_dir().join(format!("splitpass-test-{}-{name}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            Dir(d)
+        }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
