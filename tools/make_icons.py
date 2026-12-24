@@ -5,7 +5,7 @@ white on a rounded square: blue for the app and for "on", grey for "off".
 
     python tools/make_icons.py <path to materialicons-regular.otf>
 
-The font ships with Flutter in bin/cache/artifacts/material_fonts/.
+The font is part of https://github.com/google/material-design-icons.
 Needs Pillow.
 """
 import sys
@@ -58,7 +58,7 @@ def main():
     # The app icon is mostly seen large; tray icons are 16 to 24 px, so
     # their glyph is bigger to stay readable.
     save_ico(badge(font_path, BLUE, 0.66),
-             ROOT / 'windows/runner/resources/app_icon.ico',
+             ROOT / 'assets/splitpass.ico',
              [16, 20, 24, 32, 40, 48, 64, 128, 256])
     save_ico(badge(font_path, BLUE, 0.8), ROOT / 'assets/tray/tray_on.ico',
              [16, 20, 24, 32, 40, 48])

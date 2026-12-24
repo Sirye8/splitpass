@@ -1338,6 +1338,11 @@ mod tests {
             m.add_site("example.com");
             m.status.exit = Some("NL-FREE#104".into());
         });
+        shot("home-on-black", 0.0, &|m, _| {
+            on(m);
+            (m.settings.pure_black, m.settings.accent) = (true, Some(0x7E57C2));
+            m.status.exit = Some("NL-FREE#104".into());
+        });
         shot("home-failed", 0.0, &|m, _| {
             m.status = Status { problem: Some("Cloudflare WARP didn't answer. Your provider may block it. Light mode may still work.".into()), ..status(State::Failed) }
         });
@@ -1349,6 +1354,11 @@ mod tests {
             m.add_site("example.com");
             m.add_site("nope");
             v.site = "nope".into();
+        });
+        shot("apps-added", 0.0, &|m, v| {
+            v.tab = Tab::Apps;
+            m.add_app(std::path::Path::new("mygame.exe"));
+            m.add_site("example.com");
         });
         shot("apps-light", 0.0, &|m, v| {
             v.tab = Tab::Apps;
@@ -1375,12 +1385,22 @@ mod tests {
                 detail: detail.into(),
             };
             m.checked = Some(vec![
-                line(Mark::Good, "Roblox opens", "roblox.com answered."),
-                line(Mark::Note, "WARP is on", "Your picked apps come out in NL."),
                 line(
-                    Mark::Bad,
-                    "Discord didn't open",
-                    "discord.com didn't answer in time. Try again in a minute.",
+                    Mark::Good,
+                    "Everyday sites work",
+                    "Everything you didn't pick keeps its normal connection.",
+                ),
+                line(Mark::Good, "discord.com opens", "It answered (200)."),
+                line(Mark::Good, "roblox.com opens", "It answered (200)."),
+                line(
+                    Mark::Good,
+                    "WARP works",
+                    "The tunnel works and comes out in DE.",
+                ),
+                line(
+                    Mark::Good,
+                    "NL-FREE#104 works",
+                    "Your picked apps come out in NL.",
                 ),
             ]);
         });
