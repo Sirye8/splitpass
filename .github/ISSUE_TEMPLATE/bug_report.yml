@@ -7,7 +7,7 @@ body:
     attributes:
       label: Version
       description: Shown in Settings → About.
-      placeholder: v1.0
+      placeholder: v1.0, installed or portable
     validations:
       required: true
   - type: dropdown

@@ -33,7 +33,8 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 - **Says what's wrong.** Check connection tests each site and the tunnel, and errors come in plain words with one next step.
 - **Checks its own engines.** Every engine file is checked against pinned SHA-256 hashes before it runs.
 - **Stays out of the way.** Lives in the tray, can start when you sign in and connect on its own.
-- **Small.** One `splitpass.exe` written in Rust, plus the two engines. Nothing to install.
+- **Setup or portable.** Install it, or unzip the portable version and keep the settings in the same folder.
+- **Small.** One `splitpass.exe` under 1 MB, written in Rust, plus the two engines.
 - **Themes.** Light, dark or pure black, with the Windows accent, eight ready-made colours or any colour you pick.
 
 ## Screenshots
@@ -63,17 +64,21 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 
 ## Install
 
-1. Download `splitpass-windows-x64.zip` from the [latest release](https://github.com/Sirye8/splitpass/releases/latest).
-2. Unzip it into a folder of its own, for example `C:\Programs\SplitPass`.
-3. Run `splitpass.exe`. Windows asks for admin rights, since both engines need them.
+1. Download `SplitPass-1.0-setup.exe` from the [latest release](https://github.com/Sirye8/splitpass/releases/latest) and run it. It goes in Program Files and the Start menu.
+2. Windows asks for admin rights, since both engines need them. It may also say it doesn't know the program, because it isn't signed. Choose **More info**, then **Run anyway**.
+3. Open SplitPass, turn on the apps you want on the **Apps** tab, and press the big button on **Home**.
 
-To check the download, compare its hash with the `.sha256` file from the release:
+**No installation wanted?** Download `SplitPass-1.0-portable.zip`, unzip it into a folder of its own and run `splitpass.exe`. Its settings stay in that folder.
+
+**Updating?** Run the new setup file. Your apps, settings and server file stay.
+
+**Removing it?** Use Windows' list of installed apps. This also takes away the start-up task and the firewall rule. For the portable version, run `splitpass.exe --uninstall`, then delete the folder.
+
+SplitPass needs 64-bit Windows 10 or 11. To check a download, compare its hash with the `.sha256` file from the release:
 
 ```powershell
-Get-FileHash .\splitpass-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\SplitPass-1.0-setup.exe -Algorithm SHA256
 ```
-
-There is no installer. To remove SplitPass, turn off Start with Windows in Settings, quit it from the tray and delete its folder, and `%APPDATA%\SplitPass` if you want your settings gone too. Full mode also leaves an allow rule named `SplitPass` in Windows Firewall, which you can delete.
 
 ## Usage
 
@@ -101,7 +106,7 @@ In full mode, sing-box makes a network adapter named `SplitPass` and routes traf
 <details>
 <summary><b>My antivirus flags it.</b></summary>
 
-WinDivert is a packet driver, and some antivirus products flag it in any program that ships it. GoodbyeDPI has the same problem. SplitPass bundles both unmodified, at the versions pinned in [tools/engines.json](tools/engines.json), and checks their hashes before each start. You can build it yourself from this repository if you'd rather not trust the zip.
+WinDivert is a packet driver, and some antivirus products flag it in any program that ships it. GoodbyeDPI has the same problem. SplitPass bundles both unmodified, at the versions pinned in [tools/engines.json](tools/engines.json), and checks their hashes before each start. You can build it yourself from this repository if you'd rather not trust the download.
 
 </details>
 

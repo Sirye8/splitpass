@@ -4,11 +4,24 @@ SplitPass has three tabs: Home, Apps and Settings. The last part of this guide i
 
 ## First run
 
-1. Unzip the release into a folder of its own and run `splitpass.exe`.
+1. Run `SplitPass-1.0-setup.exe` and press **Install**, then **Open SplitPass**. With the portable version, unzip `SplitPass-1.0-portable.zip` into a folder of its own and run `splitpass.exe`.
 2. Approve the admin prompt. Both engines need admin rights: GoodbyeDPI loads the WinDivert driver, and full mode creates a network adapter.
 3. Home says **Nothing to connect yet**. Press **Open Apps** and turn something on.
 
 The first time you connect in full mode, SplitPass registers a free WARP identity with Cloudflare. This takes a few seconds. If Cloudflare is blocked too, SplitPass runs GoodbyeDPI for a moment to get through, then stops it. The identity is saved in `%APPDATA%\SplitPass\warp.json`, encrypted with your Windows account (DPAPI), so it is only readable on this PC and under your user.
+
+### Installed or portable?
+
+| | Installed | Portable |
+| --- | --- | --- |
+| Where it lives | Program Files, with a Start menu entry | Any folder you like |
+| Settings, WARP identity, server file | `%APPDATA%\SplitPass` | The `data` folder next to `splitpass.exe` |
+| Updating | Run the new setup file | Replace everything except `data` |
+| Removing | Windows' installed apps | `splitpass.exe --uninstall`, then delete the folder |
+
+Pick the installed version if you aren't sure. SplitPass runs with admin rights, and in Program Files other programs can't swap its files. Keep a portable copy in a folder only you can change.
+
+The WARP identity and server file are encrypted for your Windows account. If you take the portable version to another PC, it makes a new identity there, and you import the server file again. Where this guide names a file in `%APPDATA%\SplitPass`, the portable version has it in `data`.
 
 ## Home
 
@@ -78,7 +91,7 @@ Only one SplitPass runs at a time. Opening it again brings the running one to th
 | The WinDivert driver is busy or blocked | Close other tools that use WinDivert, such as another GoodbyeDPI or zapret, or restart Windows. |
 | Windows wouldn't create the tunnel adapter | Close other VPN apps and try again. If it keeps happening, restart Windows. |
 | Another program is using a network port | Close other VPN or proxy apps and try again. |
-| An engine is missing from the app folder, or has been changed or damaged | An antivirus may have removed or changed it. Download the release again, unzip it fresh, and add the folder to your antivirus exceptions if needed. |
+| An engine is missing from the app folder, or has been changed or damaged | An antivirus may have removed or changed it. Run the setup file again, or unzip the portable version fresh. Add the folder to your antivirus exceptions if needed. |
 
 If a game says you aren't allowed to join, or some games are missing, see [Exit in another country](#exit-in-another-country).
 
@@ -89,6 +102,14 @@ If a site still doesn't load:
 3. Switch to full mode. It works in more places than light mode.
 4. Still stuck? Open an issue and paste the output of **View logs**.
 
+## Update
+
+Run the new setup file and press **Update**. If SplitPass is on, it disconnects, closes and opens again in the tray. Your apps, settings and server file stay. The app never updates itself.
+
+For the portable version, quit SplitPass from the tray and unzip the new version over the old folder. Your `data` folder isn't in the zip, so it stays.
+
 ## Uninstall
 
-Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings, WARP identity and server file too, delete `%APPDATA%\SplitPass`. Full mode also adds an allow rule named `SplitPass` to Windows Firewall, which you can delete there. It is there because Windows can otherwise block the tunnel without telling you.
+Open **Settings > Apps > Installed apps** in Windows, find SplitPass and choose **Uninstall**. It disconnects, takes away the start-up task and its firewall rules, and removes its files. Your settings, WARP identity and server file stay in `%APPDATA%\SplitPass`, unless you turn on **Also delete its settings and server file**.
+
+For the portable version, open a terminal in its folder, run `.\splitpass.exe --uninstall`, then delete the folder.

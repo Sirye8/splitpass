@@ -10,7 +10,7 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 
 - **Source.** The Windows accent colour, one of eight ready-made accents, or a custom colour. Every other colour is made from it: the same hue at a set lightness, with less strength for containers and barely any for backgrounds.
 - **Committed accent.** The accent owns the Connect disc and the tunnel lane with its app chips. Backgrounds and cards use tinted neutrals.
-- **Error.** The disc, the broken lane and the error card share one red, so a failure reads as one thing.
+- **Error.** The disc, the broken lane and the error card share one red.
 - **Pure black.** An option for dark mode. The background becomes `#000000`, and cards and bars are a little of the accent over black.
 - **Contrast.** A test checks every text and background pair at 4.5:1 or better, for each accent in light, dark and pure black.
 
@@ -31,12 +31,13 @@ The screen shows the split, not just the switch. A VPN app usually puts a power 
 | Problem card | Icon, title, the reason, then one next action. |
 | Sheets | The connection check, logs, licenses and the colour picker slide over the page. Escape or a click outside closes them. |
 | Own server | A section in Settings to import, replace, remove or switch off a WireGuard file. |
+| Setup | A window of its own, 420 × 430, in the same style and in your colours if SplitPass was here before. It asks once, ticks off each step, then offers to open the app. |
 | Tray | Grey icon while off, blue while on. The tooltip gives the status; the menu has Open, Connect or Disconnect, and Quit. |
 
 ## Motion
 
 - Small changes take 70 to 200 ms.
-- The lane is the signature. Connecting: it draws itself from the PC to the apps. On, in full mode: three dots flow along it. Error: it breaks with a gap.
+- The lane does most of the moving. Connecting: it draws itself from the PC to the apps. On, in full mode: three dots flow along it. Error: it breaks with a gap.
 - Endless movement runs at 30 frames a second and stops when the window isn't in front.
 - With Windows "Show animations" off, the lane, spinner and sheets stay still.
 
