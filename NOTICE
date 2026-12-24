@@ -32,6 +32,29 @@ in the licenses/ folder.
 
 The exact versions and SHA-256 hashes are pinned in tools/engines.json.
 
+The following Rust libraries are built into splitpass.exe. Where a project
+offers a choice of licenses, SplitPass uses it under the MIT License.
+
+- windows-rs, Copyright (c) Microsoft Corporation. MIT.
+  <https://github.com/microsoft/windows-rs>
+- serde and serde_core, by David Tolnay and Erick Tryzelaar. MIT.
+  <https://github.com/serde-rs/serde>
+- serde_json. MIT. <https://github.com/serde-rs/json>
+- itoa and zmij, by David Tolnay. MIT. <https://github.com/dtolnay>
+- memchr, Copyright (c) Andrew Gallant. MIT.
+  <https://github.com/BurntSushi/memchr>
+- curve25519-dalek and x25519-dalek, by Isis Agora Lovecruft, Henry de Valence
+  and DebugSteven. BSD-3-Clause.
+  <https://github.com/dalek-cryptography/curve25519-dalek>
+- subtle, Copyright (c) Isis Agora Lovecruft and Henry de Valence.
+  BSD-3-Clause. <https://github.com/dalek-cryptography/subtle>
+- zeroize and cpufeatures, by the RustCrypto Developers. MIT.
+  <https://github.com/RustCrypto>
+- rand_core, by the Rand Project Developers. MIT.
+  <https://github.com/rust-random/rand>
+- cfg-if, Copyright (c) Alex Crichton. MIT.
+  <https://github.com/rust-lang/cfg-if>
+
 The app and tray icons are drawn from the call_split glyph of Material Icons,
 Copyright (c) Google. Apache License 2.0.
 <https://github.com/google/material-design-icons>

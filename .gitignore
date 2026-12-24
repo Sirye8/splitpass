@@ -1,5 +1,6 @@
 # Engine binaries are downloaded by tools/fetch_engines.ps1, never committed
 windows/engines/
+/engines/
 
 # Flutter / Dart
 .dart_tool/

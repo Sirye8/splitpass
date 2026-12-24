@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-Downloads the pinned engine binaries into windows/engines/.
+Downloads the pinned engine binaries into engines/.
 
 .DESCRIPTION
 Reads tools/engines.json, downloads each archive to a temp folder, checks its
-SHA-256, and copies only the listed files into windows/engines/<engine>/,
+SHA-256, and copies only the listed files into engines/<engine>/,
 checking each file's SHA-256 too. Files that are already present with the
 right hash are left alone, so running the script again changes nothing.
 Any mismatch stops the script with an error and leaves no partial file.
 
 .PARAMETER Destination
-Where to put the engines. Defaults to windows/engines next to this script.
+Where to put the engines. Defaults to engines in the repository folder.
 #>
 [CmdletBinding()]
 param(
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults.
 if (-not $Destination) {
-    $Destination = Join-Path $PSScriptRoot '..\windows\engines'
+    $Destination = Join-Path $PSScriptRoot '..\engines'
 }
 $ProgressPreference = 'SilentlyContinue'
 

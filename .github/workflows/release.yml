@@ -12,39 +12,29 @@ permissions:
 
 jobs:
   release:
-    # Same runner as CI: Flutter 3.35 does not detect the newer Visual Studio
-    # on windows-latest.
-    runs-on: windows-2022
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.35.5
-          cache: true
       - name: Check the tag matches the app version
         shell: pwsh
         run: |
           $tag = '${{ github.ref_name }}'
-          $pubspec = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+)\.(\d+)\.').Matches[0].Groups
-          $app = (Select-String -Path lib/main.dart -Pattern "appVersion = '([^']+)'").Matches[0].Groups[1].Value
-          $want = "v$($pubspec[1].Value).$($pubspec[2].Value)"
-          if ($tag -ne $want -or "v$app" -ne $tag) {
-            throw "Tag $tag doesn't match pubspec ($want) and appVersion (v$app)."
-          }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+)\.(\d+)\.').Matches[0].Groups
+          $want = "v$($version[1].Value).$($version[2].Value)"
+          if ($tag -ne $want) { throw "Tag $tag doesn't match Cargo.toml ($want)." }
           if (-not (Test-Path ".github/release-notes/$tag.md")) {
             throw "Write .github/release-notes/$tag.md first."
           }
-      - name: Get packages
-        run: flutter pub get
+      - name: Update Rust
+        run: rustup update stable && rustup default stable
       - name: Test
-        run: flutter test
+        run: cargo test --locked
+      - name: Build release
+        run: cargo build --locked --release
       - name: Fetch engines
         run: ./tools/fetch_engines.ps1
-      - name: Build release
-        run: flutter build windows --release
       - name: Package
         run: ./tools/package.ps1
       - name: Create the draft release
