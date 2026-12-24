@@ -16,6 +16,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering::Relaxed},
         mpsc::{self, Sender},
     },
     time::{Duration, Instant},
@@ -164,6 +165,8 @@ struct Shared {
     wake: Condvar,
     status: Mutex<Status>,
     log: Mutex<VecDeque<String>>,
+    /// The program that was started last says it is ready.
+    ready: AtomicBool,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 impl Shared {
@@ -210,6 +213,7 @@ impl Engine {
             wake: Condvar::new(),
             status: Mutex::new(Status::new(State::Off)),
             log: Mutex::default(),
+            ready: AtomicBool::new(false),
             changed: Box::new(changed),
         });
         let (tx, rx) = mpsc::channel();
@@ -396,9 +400,15 @@ impl Run<'_> {
         Ok(r.ok().filter(|r| r.status == 200).map(|r| r.body))
     }
     fn launch(&self, job: &Job) -> Result<Child, Stop> {
+        self.s.ready.store(false, Relaxed);
         let s = self.s.clone();
         let say: Say = Arc::new(move |line| match line {
-            Some(l) => s.note(l),
+            Some(l) => {
+                if l.contains("sing-box started") {
+                    s.ready.store(true, Relaxed);
+                }
+                s.note(l);
+            }
             None => {
                 let _turn = s.turn.lock().unwrap();
                 s.wake.notify_all();
@@ -543,7 +553,7 @@ impl Run<'_> {
         })
     }
 
-    /// Tries the WARP servers in turn until one works, and then the server abroad.
+    /// Tries the servers in turn until one works.
     fn connect(
         &self,
         p: &Profile,
@@ -551,67 +561,87 @@ impl Run<'_> {
         first: Option<&Endpoint>,
         exit: Option<&Exit>,
     ) -> Result<Tunnel, Stop> {
-        for ep in endpoints(first) {
-            self.s.note(&format!("Trying WARP server {ep}"));
-            let Some(e) = exit else {
-                let mut t = self.open(p, me, &ep, Way::Warp, None)?;
-                let ok = |b: &str| singbox::says_warp(b);
-                if let Some(body) = self.probe(&mut t, singbox::TRACE, self.secs(8), ok)? {
-                    t.country = singbox::country(&body);
+        let card = self.card()?;
+        let warps = endpoints(first);
+        let Some(e) = exit else {
+            for ep in &warps {
+                self.s.note(&format!("Trying WARP server {ep}"));
+                let mut t = self.open(p, me, ep, Way::Warp, card)?;
+                if self.warp_answers(&mut t, singbox::TRACE)? {
                     return Ok(t);
                 }
                 self.close(t);
-                continue;
-            };
-            let card = net::own_address(&(self.s.world.cards)()).ok_or(OFFLINE)?;
-            let relay = Relay::start(card, e.host, e.port)
-                .map_err(|e| format!("Couldn't set up the connection to your server ({e})."))?;
-            let at = relay.at;
-            // Long enough to try all three of its ports.
-            match self.abroad(p, me, &ep, Way::Direct(e, at), Some((relay, card)), 17)? {
-                Abroad::Yes(t) => return Ok(t),
-                Abroad::NoWarp => continue,
-                Abroad::No => {}
             }
-            self.s
-                .note("Your server didn't answer directly, trying through WARP");
-            if let Abroad::Yes(t) = self.abroad(p, me, &ep, Way::Nested(e), None, 15)? {
+            return Err(NO_WARP.into());
+        };
+
+        // Straight to the server. WARP carries the heavy downloads next to it, but only when
+        // it works: two servers get a chance.
+        let heavy = singbox::heavy(&p.processes, &p.domains);
+        let tries = if heavy { 2 } else { 0 };
+        for (n, ep) in warps.iter().take(tries + 1).enumerate() {
+            let with_warp = n < tries;
+            self.s.note(&if with_warp {
+                format!("Trying your server, with WARP server {ep} for downloads")
+            } else {
+                "Trying your server on its own".into()
+            });
+            let relay = Relay::start(card, e.host, &[e.port, 443, 500])
+                .map_err(|e| format!("Couldn't set up the connection to your server ({e})."))?;
+            let way = Way::Direct(e, relay.at, with_warp);
+            let mut t = self.open(p, me, ep, way, card)?;
+            t.relays.push(relay);
+            // Long enough to try all three of its ports.
+            if !self.abroad(&mut t, 17)? {
+                self.close(t);
+                break;
+            }
+            if !with_warp || self.warp_answers(&mut t, singbox::WARP_TRACE)? {
                 return Ok(t);
             }
-            return Err(EXIT_SILENT.into());
-        }
-        Err(NO_WARP.into())
-    }
-    fn abroad(
-        &self,
-        p: &Profile,
-        me: &Identity,
-        ep: &Endpoint,
-        way: Way,
-        relay: Option<(Relay, Ipv4Addr)>,
-        secs: u64,
-    ) -> Result<Abroad, Stop> {
-        let mut t = self.open(p, me, ep, way, relay)?;
-        // This also proves that our own requests go into the tunnel by now.
-        if self
-            .probe(
-                &mut t,
-                singbox::WARP_TRACE,
-                self.secs(8),
-                singbox::says_warp,
-            )?
-            .is_none()
-        {
             self.close(t);
-            return Ok(Abroad::NoWarp);
         }
+
+        self.s
+            .note("Your server didn't answer directly, trying through WARP");
+        for ep in warps.iter().take(4) {
+            let mut t = self.open(p, me, ep, Way::Nested(e), card)?;
+            if self.warp_answers(&mut t, singbox::WARP_TRACE)? {
+                if self.abroad(&mut t, 15)? {
+                    return Ok(t);
+                }
+                self.close(t);
+                break;
+            }
+            self.close(t);
+        }
+        Err(EXIT_SILENT.into())
+    }
+    /// This PC's address. Right after signing in, the network may need a moment.
+    fn card(&self) -> Result<Ipv4Addr, Stop> {
+        let end = Instant::now() + self.secs(30);
+        loop {
+            if let Some(a) = net::own_address(&(self.s.world.cards)()) {
+                return Ok(a);
+            }
+            if Instant::now() > end {
+                return Err(OFFLINE.into());
+            }
+            self.nap(self.secs(1))?;
+        }
+    }
+    fn warp_answers(&self, t: &mut Tunnel, url: &'static str) -> Result<bool, Stop> {
+        let body = self.probe(t, url, self.secs(10), singbox::says_warp)?;
+        if url == singbox::TRACE {
+            t.country = body.as_deref().and_then(singbox::country);
+        }
+        Ok(body.is_some())
+    }
+    fn abroad(&self, t: &mut Tunnel, secs: u64) -> Result<bool, Stop> {
         let out = |b: &str| !singbox::says_warp(b) && singbox::country(b).is_some();
-        if let Some(body) = self.probe(&mut t, singbox::TRACE, self.secs(secs), out)? {
-            t.country = singbox::country(&body);
-            return Ok(Abroad::Yes(t));
-        }
-        self.close(t);
-        Ok(Abroad::No)
+        let body = self.probe(t, singbox::TRACE, self.secs(secs), out)?;
+        t.country = body.as_deref().and_then(singbox::country);
+        Ok(body.is_some())
     }
 
     fn open(
@@ -620,21 +650,39 @@ impl Run<'_> {
         me: &Identity,
         ep: &Endpoint,
         way: Way,
-        relay: Option<(Relay, Ipv4Addr)>,
+        card: Ipv4Addr,
     ) -> Result<Tunnel, Stop> {
+        let mut relays = vec![];
+        let mut at = ep.clone();
+        if let Some(host) = ep.by_relay() {
+            let r = Relay::start(card, host, &[ep.port])
+                .map_err(|e| format!("Couldn't set up the connection to WARP ({e})."))?;
+            (at.host, at.port) = (r.at.ip().to_string(), r.at.port());
+            relays.push(r);
+        }
         let job = Job {
             exe: self.s.world.engines.join("sing-box\\sing-box.exe"),
             args: ["run", "-c", "stdin", "--disable-color"]
                 .map(String::from)
                 .to_vec(),
             // It holds the private keys, so it never touches the disk.
-            input: singbox::config(&p.processes, &p.domains, me, ep, way).to_string(),
+            input: singbox::config(&p.processes, &p.domains, me, &at, way).to_string(),
         };
         let mut child = self.launch(&job)?;
-        match self.wait(self.secs(1), Some(&mut child)) {
+        // Making the adapter takes a slow PC several seconds, and the checks after this
+        // only have so much time.
+        let end = Instant::now() + self.secs(15);
+        let woke = loop {
+            let w = self.wait(self.secs(1) / 10, Some(&mut child));
+            if !matches!(w, Woke::Time) || self.s.ready.load(Relaxed) || Instant::now() > end {
+                break w;
+            }
+        };
+        match woke {
             Woke::Time => Ok(Tunnel {
                 child,
-                relay,
+                relays,
+                card,
                 endpoint: ep.clone(),
                 country: None,
             }),
@@ -687,24 +735,30 @@ impl Run<'_> {
         let (mut round, mut silent) = (0, 0);
         loop {
             match self.wait(
-                self.secs(if abroad { 20 } else { 3600 }),
+                self.secs(if t.relays.is_empty() && !abroad {
+                    3600
+                } else {
+                    20
+                }),
                 Some(&mut t.child),
             ) {
                 Woke::Over => return Err(Stop::Asked(None)),
                 Woke::Died(code) => return Ok(Some(code)),
-                Woke::Time if !abroad => continue,
                 Woke::Time => {}
             }
-            // The relay sits on the address of one card. sing-box follows a change by itself.
-            if let Some((_, card)) = &t.relay {
+            // sing-box follows a change by itself, the relays can't.
+            if !t.relays.is_empty() {
                 let now = net::own_address(&(self.s.world.cards)());
                 if now.is_none() {
                     continue;
                 }
-                if now != Some(*card) {
+                if now != Some(t.card) {
                     self.s.note("The network changed, connecting again");
                     return Ok(None);
                 }
+            }
+            if !abroad {
+                continue;
             }
             round += 1;
             if silent == 0 && round % 3 != 0 {
@@ -725,8 +779,8 @@ impl Run<'_> {
 
     /// Stops the tunnel. Says so when something stayed behind.
     fn close(&self, t: Tunnel) -> Option<String> {
-        let Tunnel { child, relay, .. } = t;
-        drop(relay);
+        let Tunnel { child, relays, .. } = t;
+        drop(relays);
         self.adapter_gone(child)
     }
     fn adapter_gone(&self, child: Child) -> Option<String> {
@@ -757,16 +811,12 @@ struct Retry(u32);
 
 struct Tunnel {
     child: Child,
-    relay: Option<(Relay, Ipv4Addr)>,
+    /// They sit on the address of one network card.
+    relays: Vec<Relay>,
+    card: Ipv4Addr,
     endpoint: Endpoint,
     country: Option<String>,
 }
-enum Abroad {
-    Yes(Tunnel),
-    No,
-    NoWarp,
-}
-
 /// GoodbyeDPI while it runs. It splits up the start of a secure connection, so the
 /// provider's filter can't read which site is being opened. Only the listed sites are touched.
 struct Dpi<'a> {
@@ -884,7 +934,7 @@ mod tests {
     use super::*;
     use crate::{secret, testing::Dir};
     use serde_json::Value;
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
     /// Remembers what was started and answers like the internet would.
     #[derive(Default)]
@@ -942,11 +992,14 @@ mod tests {
                     .ok_or(Trouble::Timeout)
             }),
             launch: Box::new(move |job, say| {
-                let v =
+                let v: Value =
                     serde_json::from_str(&job.input).unwrap_or_else(|_| job.args.clone().into());
                 f2.started.lock().unwrap().push(v);
                 let crash = f2.crash.load(SeqCst) > 0;
                 say(Some(*f2.say.lock().unwrap()));
+                if !crash {
+                    say(Some("INFO[0000] sing-box started (0.10s)"));
+                }
                 if crash {
                     f2.crash.fetch_sub(1, SeqCst);
                 }
@@ -1051,6 +1104,12 @@ mod tests {
             .into(),
         )
     }
+    fn host(v: &Value) -> String {
+        v["endpoints"][0]["peers"][0]["address"]
+            .as_str()
+            .unwrap()
+            .into()
+    }
     fn port(v: &Value) -> u64 {
         v["endpoints"][0]["peers"][0]["port"].as_u64().unwrap()
     }
@@ -1069,8 +1128,8 @@ mod tests {
             (500, Some("BR"), None)
         );
         assert_eq!(
-            r.started().iter().map(port).collect::<Vec<_>>(),
-            [2408, 2408, 500]
+            r.started().iter().skip(2).map(port).collect::<Vec<_>>(),
+            [2408, 500]
         );
         r.engine.stop();
         r.until(State::Off);
@@ -1084,7 +1143,12 @@ mod tests {
         let r = rig("none", |_, _| None, |_| {});
         r.engine.start(profile(Mode::Full, false));
         assert_eq!(r.until(State::Failed).problem.as_deref(), Some(NO_WARP));
-        assert_eq!(r.started().len(), 6);
+        // The first two through the relay.
+        let hosts: Vec<_> = r.started().iter().map(host).collect();
+        assert_eq!(
+            (hosts.len(), &hosts[1][..], &hosts[3][..]),
+            (7, "127.0.0.1", "162.159.192.1")
+        );
         // Trying again from a failure works.
         *r.fake.web.lock().unwrap() = Some(all_good);
         r.engine.start(profile(Mode::Full, false));
@@ -1121,6 +1185,33 @@ mod tests {
             r.started()[1]["endpoints"][1]["peers"][0]["address"],
             "127.0.0.2"
         );
+    }
+    #[test]
+    fn own_server_works_without_warp() {
+        let r = rig(
+            "no-warp",
+            |url, now| all_good(url, now).filter(|_| url != singbox::WARP_TRACE),
+            |_| {},
+        );
+        let mut p = profile(Mode::Full, true);
+        p.domains.push("rbxcdn.com".into());
+        r.engine.start(p);
+        assert_eq!(r.until(State::On).country.as_deref(), Some("NL"));
+        let all = r.started();
+        assert_eq!(all.len(), 3);
+        assert!(
+            !all[2]["route"]["rules"]
+                .to_string()
+                .contains(r#""domain_suffix":["rbxcdn.com"]"#)
+        );
+        // A PC that is just waking up has no address for a moment.
+        let r = rig("waking", all_good, |_| {});
+        let up = std::mem::take(&mut *r.fake.cards.lock().unwrap());
+        r.engine.start(profile(Mode::Full, false));
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(r.engine.status().state, State::Starting);
+        *r.fake.cards.lock().unwrap() = up;
+        r.until(State::On);
     }
     #[test]
     fn goes_abroad_inside_warp_when_the_direct_way_is_blocked() {
@@ -1285,8 +1376,8 @@ mod tests {
         r.until(State::On);
         let all = r.started();
         assert_eq!(
-            (all.len(), all[0][0].as_str(), port(&all[1])),
-            (2, Some("-9"), 2408)
+            (all.len(), all[0][0].as_str(), all[1].is_object()),
+            (2, Some("-9"), true)
         );
         assert_eq!(
             std::fs::read_to_string(r.dir.0.join("blacklist.txt")).unwrap(),
@@ -1300,7 +1391,7 @@ mod tests {
         r.until(State::On);
         let log = r.engine.log().join("\n");
         assert!(
-            log.contains("Trying WARP server")
+            log.contains("Trying your server")
                 && !log.contains(&secret::b64(&[1; 32]))
                 && !log.contains(&secret::b64(&[7; 32]))
         );
@@ -1360,10 +1451,11 @@ mod tests {
             say(format!("import: {:?}", crate::exit::import(f.as_ref())));
             modes.push((Mode::Full, true));
         }
+        let mut at = None;
         for (mode, exit) in modes {
             say(format!("== {mode:?}, own server {exit}"));
             let from = Instant::now();
-            e.start(Profile::new(mode, 0, &picked, None, exit));
+            e.start(Profile::new(mode, 0, &picked, at.clone(), exit));
             while !matches!(e.status().state, State::On | State::Failed)
                 && from.elapsed().as_secs() < 90
             {
@@ -1386,6 +1478,7 @@ mod tests {
                 "roblox.com: {}",
                 curl("https://www.roblox.com/robots.txt")
             ));
+            at = s.endpoint.clone().or(at);
             let ask = check::Ask {
                 sites: vec!["roblox.com".into()],
                 mode,
@@ -1410,5 +1503,95 @@ mod tests {
         }
         e.quit();
         say(e.log().join("\n"));
+    }
+
+    /// Which servers answer from here, without the adapter or administrator rights.
+    /// `ENGINES` is the engines folder. Uses the saved WARP device and server file.
+    #[test]
+    #[ignore]
+    fn reach() {
+        use std::{io::Write, process::*};
+        let me = warp::load().unwrap();
+        let sing =
+            PathBuf::from(std::env::var_os("ENGINES").unwrap()).join("sing-box\\sing-box.exe");
+        let run = |name: String, mut v: Value, out: &str, port: u16| {
+            v["inbounds"] =
+                serde_json::json!([{"type": "mixed", "listen": "127.0.0.1", "listen_port": port}]);
+            v["route"]["final"] = out.into();
+            v["route"]["rules"] = serde_json::json!([]);
+            let mut c = Command::new(&sing)
+                .args(["run", "-c", "stdin", "--disable-color"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            c.stdin
+                .take()
+                .unwrap()
+                .write_all(v.to_string().as_bytes())
+                .unwrap();
+            let from = Instant::now();
+            while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+                assert!(from.elapsed().as_secs() < 20, "sing-box didn't start");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let proxy = format!("socks5h://127.0.0.1:{port}");
+            let mut said = String::new();
+            for _ in 0..3 {
+                let a = [
+                    "-s",
+                    "-m",
+                    "4",
+                    "-x",
+                    &proxy,
+                    "-w",
+                    "\ntime=%{time_total}",
+                    singbox::TRACE,
+                ];
+                let o = Command::new("curl.exe").args(a).output().unwrap();
+                let t = String::from_utf8_lossy(&o.stdout);
+                said += &format!(
+                    " {:?} {}",
+                    singbox::country(&t),
+                    t.lines().last().unwrap_or("")
+                );
+            }
+            let _ = (c.kill(), c.wait());
+            println!("{name}:{said}");
+        };
+        let none: [String; 0] = [];
+        let card = net::own_address(&net::cards()).unwrap();
+        let list = std::env::var("SERVERS").unwrap_or("188.114.97.1:2408 162.159.192.1:854".into());
+        for (n, ep) in list.split(' ').filter_map(Endpoint::parse).enumerate() {
+            let relay = Relay::start(card, ep.host.parse().unwrap(), &[ep.port]).unwrap();
+            let at = Endpoint {
+                host: relay.at.ip().to_string(),
+                port: relay.at.port(),
+            };
+            let n = 21080 + 2 * n as u16;
+            run(
+                format!("{ep} plain"),
+                singbox::config(&none, &none, &me, &ep, Way::Warp),
+                "warp",
+                n,
+            );
+            run(
+                format!("{ep} relay"),
+                singbox::config(&none, &none, &me, &at, Way::Warp),
+                "warp",
+                n + 1,
+            );
+        }
+        if let Some(e) = exit::load() {
+            let relay = Relay::start(card, e.host, &[e.port, 443, 500]).unwrap();
+            let ep = &endpoints(None)[0];
+            run(
+                "own server".into(),
+                singbox::config(&none, &none, &me, ep, Way::Direct(&e, relay.at, true)),
+                "exit",
+                21090,
+            );
+        }
     }
 }

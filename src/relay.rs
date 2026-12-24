@@ -26,10 +26,8 @@ struct Ports {
     worked: bool,
 }
 impl Ports {
-    /// The file's own port first, then two that VPN servers often listen on as well.
-    fn new(first: u16) -> Ports {
-        let mut all = vec![first, 443, 500];
-        all.dedup();
+    fn new(all: &[u16]) -> Ports {
+        let all = all.to_vec();
         Ports {
             all,
             at: 0,
@@ -71,7 +69,7 @@ pub struct Relay {
 impl Relay {
     /// Both sockets sit on `card`, the network card's own address: sing-box is tied to the
     /// card and can't reach 127.0.0.1, and packets from there don't go back into the tunnel.
-    pub fn start(card: Ipv4Addr, server: Ipv4Addr, port: u16) -> io::Result<Relay> {
+    pub fn start(card: Ipv4Addr, server: Ipv4Addr, all: &[u16]) -> io::Result<Relay> {
         let (near, far) = (UdpSocket::bind((card, 0))?, UdpSocket::bind((card, 0))?);
         for s in [&near, &far] {
             s.set_read_timeout(Some(Duration::from_millis(200)))?;
@@ -80,7 +78,8 @@ impl Relay {
             return Err(io::ErrorKind::Unsupported.into());
         };
         let stop = Arc::new(AtomicBool::new(false));
-        let ports = Arc::new(Mutex::new(Ports::new(port)));
+        let ports = Arc::new(Mutex::new(Ports::new(all)));
+        let port = all[0];
         let client = Arc::new(Mutex::new(None::<SocketAddr>));
         let (near, far) = (Arc::new(near), Arc::new(far));
 
@@ -167,11 +166,7 @@ mod tests {
     use super::*;
     #[test]
     fn ports_move_on_when_nothing_answers() {
-        assert_eq!(
-            (Ports::new(51820).all, Ports::new(443).all),
-            (vec![51820, 443, 500], vec![443, 500])
-        );
-        let mut p = Ports::new(51820);
+        let mut p = Ports::new(&[51820, 443, 500]);
         let used: Vec<u16> = (0..4)
             .map(|_| {
                 p.handshake();
@@ -198,7 +193,7 @@ mod tests {
         for s in [&server, &client] {
             s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
         }
-        let relay = Relay::start(home, home, server.local_addr().unwrap().port()).unwrap();
+        let relay = Relay::start(home, home, &[server.local_addr().unwrap().port()]).unwrap();
         let (mut hello, mut buf) = ([0u8; 148], [0u8; 2000]);
         hello[0] = 1;
         client.send_to(&hello, relay.at).unwrap();
@@ -225,6 +220,6 @@ mod tests {
     }
     #[test]
     fn needs_an_address_this_pc_has() {
-        assert!(Relay::start(Ipv4Addr::new(203, 0, 113, 7), Ipv4Addr::LOCALHOST, 1).is_err());
+        assert!(Relay::start(Ipv4Addr::new(203, 0, 113, 7), Ipv4Addr::LOCALHOST, &[1]).is_err());
     }
 }

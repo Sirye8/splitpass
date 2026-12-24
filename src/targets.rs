@@ -1,6 +1,7 @@
 //! What gets unblocked: the ready-made presets, the user's own apps and sites, and WARP's servers.
 use serde_json::{Value, json};
 use std::fmt;
+use std::net::Ipv4Addr;
 
 /// A named set of apps and sites, such as "Roblox". Light mode uses only the domains.
 #[derive(Clone, Debug, PartialEq)]
@@ -116,14 +117,26 @@ impl fmt::Display for Endpoint {
     }
 }
 
+/// Cloudflare's servers, in an order that mixes ports and ways of getting there.
 const ENDPOINTS: &[(&str, u16)] = &[
+    ("188.114.97.1", 2408),
+    ("188.114.96.1", 1701),
     ("engage.cloudflareclient.com", 2408),
-    ("162.159.192.1", 2408),
     ("162.159.192.1", 500),
     ("162.159.192.1", 1701),
     ("162.159.192.1", 4500),
     ("162.159.192.1", 854),
 ];
+impl Endpoint {
+    /// The address to reach through the relay. Measured in December 2026: 188.114 answers
+    /// every handshake that comes with random packets, 162.159 ignores most of them.
+    pub fn by_relay(&self) -> Option<Ipv4Addr> {
+        self.host
+            .parse()
+            .ok()
+            .filter(|a: &Ipv4Addr| a.octets()[..2] == [188, 114])
+    }
+}
 /// The servers to try, the one that worked last time first.
 pub fn endpoints(first: Option<&Endpoint>) -> Vec<Endpoint> {
     let all = ENDPOINTS.iter().map(|(h, p)| Endpoint {
@@ -206,10 +219,8 @@ mod tests {
         let e = Endpoint::parse("162.159.192.1:1701").unwrap();
         let all = endpoints(Some(&e));
         assert_eq!((all.len(), &all[0]), (ENDPOINTS.len(), &e));
-        assert_eq!(
-            endpoints(None)[0].to_string(),
-            "engage.cloudflareclient.com:2408"
-        );
+        assert_eq!(endpoints(None)[0].to_string(), "188.114.97.1:2408");
+        assert!(all[1].by_relay().is_some() && all[0].by_relay().is_none());
         for bad in ["", "host", ":80", "h:0", "h:99999", "h:x"] {
             assert_eq!(Endpoint::parse(bad), None, "{bad}");
         }

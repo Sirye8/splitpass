@@ -19,8 +19,9 @@ const HEAVY_SITES: &[&str] = &["rbxcdn.com"];
 #[derive(Clone, Copy)]
 pub enum Way<'a> {
     Warp,
-    /// Through the server abroad, by way of our relay.
-    Direct(&'a Exit, SocketAddrV4),
+    /// Through the server abroad, by way of our relay. The last one says whether WARP works
+    /// too, and can carry the heavy downloads.
+    Direct(&'a Exit, SocketAddrV4, bool),
     /// The server abroad, inside WARP: slower, for when the relay can't get through.
     Nested(&'a Exit),
 }
@@ -39,6 +40,12 @@ fn programs<S: AsRef<str>>(names: &[S]) -> String {
     };
     let all: Vec<String> = names.iter().map(|n| safe(n.as_ref())).collect();
     format!("(?i)(?:^|[\\\\/])(?:{})$", all.join("|"))
+}
+
+/// Did the user pick something that is better off in WARP?
+pub fn heavy(processes: &[String], domains: &[String]) -> bool {
+    let has = |all: &[&str], mine: &[String]| all.iter().any(|x| mine.iter().any(|m| m == x));
+    has(HEAVY_APPS, processes) || has(HEAVY_SITES, domains)
 }
 
 pub fn config(
@@ -64,7 +71,7 @@ pub fn config(
     })];
     let abroad = match way {
         Way::Warp => None,
-        Way::Direct(e, relay) => Some((e, relay.ip().to_string(), relay.port(), 1420)),
+        Way::Direct(e, relay, _) => Some((e, relay.ip().to_string(), relay.port(), 1420)),
         Way::Nested(e) => Some((e, e.host.to_string(), e.port, 1220)),
     };
     if let Some((e, host, port, mtu)) = abroad {
@@ -108,10 +115,11 @@ pub fn config(
                 .collect()
         };
         let (apps, sites) = (picked(HEAVY_APPS, processes), picked(HEAVY_SITES, domains));
-        if !apps.is_empty() {
+        let warp = !matches!(way, Way::Direct(_, _, false));
+        if warp && !apps.is_empty() {
             rules.push(to("warp", &apps, &[]));
         }
-        if !sites.is_empty() {
+        if warp && !sites.is_empty() {
             rules.push(to("warp", &[], &sites));
         }
     }
@@ -222,7 +230,7 @@ mod tests {
         golden("singbox_warp", &made(Way::Warp));
         golden(
             "singbox_exit",
-            &made(Way::Direct(&e, "192.168.1.5:40000".parse().unwrap())),
+            &made(Way::Direct(&e, "192.168.1.5:40000".parse().unwrap(), true)),
         );
         golden("singbox_exit_nested", &made(Way::Nested(&e)));
     }
@@ -285,6 +293,11 @@ mod tests {
             ("warp".into(), "exit".into())
         );
         assert_eq!(v["dns"]["servers"][0]["detour"], "exit");
+        // Without WARP they go abroad with the rest.
+        let v = made(Way::Direct(&e, "192.168.1.5:40000".parse().unwrap(), false));
+        let rules = v["route"]["rules"].as_array().unwrap();
+        let warp: Vec<_> = rules.iter().filter(|r| r["outbound"] == "warp").collect();
+        assert!(warp.len() == 1 && warp[0]["domain_suffix"][0] == "one.one.one.one");
     }
     #[test]
     fn program_names_are_plain_text() {
