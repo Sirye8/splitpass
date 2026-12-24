@@ -27,11 +27,13 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 
 - **Presets or your own list.** Turn on Roblox or Discord, or add any program (`.exe`) or website yourself.
 - **Full mode.** Sends only your picked apps and sites through a free Cloudflare WARP tunnel, so games and voice chat work. Your browser, downloads and everything else stay on your normal connection.
+- **Exit in another country.** Some games refuse your country even through WARP. Import a WireGuard file, for example from a free Proton VPN account, and only your picked apps come out there.
 - **Light mode.** Runs GoodbyeDPI so blocked websites, sign-in pages and launchers load again. Nothing goes through a tunnel.
 - **No account to set up.** SplitPass registers a free WARP identity the first time you connect and keeps it encrypted on your PC.
 - **Says what's wrong.** Check connection tests each site and the tunnel, and errors come in plain words with one next step.
 - **Checks its own engines.** Every engine file is checked against pinned SHA-256 hashes before it runs.
 - **Stays out of the way.** Lives in the tray, can start when you sign in and connect on its own.
+- **Small.** One `splitpass.exe` written in Rust, plus the two engines. Nothing to install.
 - **Themes.** Light, dark or pure black, with the Windows accent, eight ready-made colours or any colour you pick.
 
 ## Screenshots
@@ -92,7 +94,7 @@ Changes on the Apps tab apply the next time you connect. The [user guide](docs/u
 | Everything else | Unchanged | Your normal connection |
 | Speed cost | None | Only for the picked apps |
 
-In full mode, sing-box makes a network adapter named `SplitPass` and routes traffic by program name and domain. The WireGuard key reaches sing-box on standard input and is never written to disk. The adapter goes away when you disconnect or close the app.
+In full mode, sing-box makes a network adapter named `SplitPass` and routes traffic by program name and domain. The WireGuard key reaches sing-box on standard input and is only ever saved encrypted. With your own server file, the picked apps go to that server instead of WARP. Some providers block WireGuard by its first packets, so a small relay inside SplitPass sends a few random ones ahead of them. If that still fails, it tries your server through WARP. The adapter goes away when you disconnect or close the app.
 
 ## FAQ
 
@@ -120,7 +122,9 @@ Turn it off before you connect in full mode. Two tunnels fight over the same tra
 <details>
 <summary><b>Roblox says "You do not have permission to join this experience" (error 524), or games are missing.</b></summary>
 
-Roblox decides which games you can join and find from the country your connection seems to come from. Cloudflare places WARP's exits in or near your own country, so Roblox still sees your country through the tunnel. Check connection shows where WARP exits and warns when it's your own country. SplitPass can't change that; only a VPN with an exit abroad can.
+Roblox decides which games you can join and find from the country your connection seems to come from. Cloudflare places WARP's exits in or near your own country, so Roblox still sees your country through the tunnel. Check connection shows where WARP exits and warns when it's your own country.
+
+To come out somewhere else, import a WireGuard server file under **Exit in another country** in Settings. A free Proton VPN account can make one, and the [user guide](docs/user-guide.md#exit-in-another-country) has the steps. Only your picked apps use it.
 
 </details>
 
@@ -153,12 +157,12 @@ That depends on where you live. Getting around a block may break local rules, so
 <details>
 <summary>Third-party notices</summary>
 
-Release packages bundle these programs unmodified, each under its own license in [licenses/](licenses):
+Release packages bundle these programs unmodified, each under its own license in [licenses/](licenses). The Rust libraries built into `splitpass.exe` are listed in [NOTICE](NOTICE).
 
 - [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) uses Apache-2.0.
 - [WinDivert](https://github.com/basil00/WinDivert) uses LGPL-3.0.
 - [sing-box](https://github.com/SagerNet/sing-box) uses GPL-3.0-or-later.
 
-Cloudflare WARP is a free service from Cloudflare. SplitPass isn't affiliated with Cloudflare or with any app it has a preset for.
+Cloudflare WARP is a free service from Cloudflare. SplitPass isn't affiliated with Cloudflare, Proton or any app it has a preset for.
 
 </details>

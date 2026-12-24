@@ -6,7 +6,7 @@ SplitPass has three tabs: Home, Apps and Settings. The last part of this guide i
 
 1. Unzip the release into a folder of its own and run `splitpass.exe`.
 2. Approve the admin prompt. Both engines need admin rights: GoodbyeDPI loads the WinDivert driver, and full mode creates a network adapter.
-3. Home says **Nothing picked yet**. Press **Open Apps** and turn something on.
+3. Home says **Nothing to connect yet**. Press **Open Apps** and turn something on.
 
 The first time you connect in full mode, SplitPass registers a free WARP identity with Cloudflare. This takes a few seconds. If Cloudflare is blocked too, SplitPass runs GoodbyeDPI for a moment to get through, then stops it. The identity is saved in `%APPDATA%\SplitPass\warp.json`, encrypted with your Windows account (DPAPI), so it is only readable on this PC and under your user.
 
@@ -15,8 +15,8 @@ The first time you connect in full mode, SplitPass registers a free WARP identit
 - **The button.** Press it to connect, and again to disconnect. While it connects it shows a spinner. Once it's on it turns your accent colour and shows **Connected**. If something goes wrong it shows **Try again**.
 - **Mode line.** Under the button. It says which mode is on and has a link to switch to the other one. You can only switch while disconnected.
 - **Route map.** Shows what goes where: your picked apps on the top lane, everything else on the bottom one.
-- **Status card.** The mode, the WARP endpoint in use, and how long you've been connected.
-- **Check connection.** Opens a sheet that tests each picked site (does its name resolve, does it answer) and, in full mode, whether traffic really goes through WARP and which country it exits in. Each line says **Passed**, **Note** or **Problem** with a short reason.
+- **Status card.** The mode, the country your picked apps come out in, and how long you've been connected.
+- **Check connection.** Opens a sheet that tests each picked site (does its name resolve, does it answer) and, in full mode, whether traffic really goes through WARP and which country it exits in. Each line has a check mark, a note or a warning sign, with a short reason.
 
 ### Which mode?
 
@@ -34,9 +34,26 @@ The first time you connect in full mode, SplitPass registers a free WARP identit
 
 Changes made while you're connected apply the next time you connect.
 
+## Exit in another country
+
+WARP comes out in or near your own country. That is fine for most blocks, but some games look at the country and refuse to let you in (Roblox shows error 524). For those, you can give SplitPass a WireGuard file from a server somewhere else. Your picked apps then come out where that server is, and everything else stays on your normal connection.
+
+Any WireGuard `.conf` file works. This is how to get one from Proton VPN, which is free:
+
+1. Make a free account at [account.protonvpn.com](https://account.protonvpn.com). Use your own: a free account allows one connection at a time, so a shared one keeps cutting people off.
+2. Open **Downloads**, then **WireGuard configuration**. Pick Windows, give it a name, choose a free server near you but outside your country, and press **Create**, then **Download**.
+3. In SplitPass, open **Settings** and press **Import a server file**. Pick the file you downloaded.
+4. Delete the downloaded file. It holds your private key as plain text. SplitPass keeps its own copy in `%APPDATA%\SplitPass\exit.json`, encrypted with your Windows account.
+5. Go to Home and connect in full mode. A new key can take a few minutes before the server knows it, so try again if the first attempt fails.
+
+A closer server gives a lower ping. Try a second one if the first feels slow.
+
+The switch next to the server's name goes back to plain WARP without forgetting the file. **Replace file** imports another one, and **Remove** deletes it from SplitPass. If the server doesn't answer, SplitPass says so and stops. It never moves your apps to WARP on its own. Only Roblox updates and game files use WARP next to your server, since that is faster, and only while WARP works.
+
 ## Settings
 
-- **Appearance.** System, Light or Dark. **Pure black** makes dark mode use true black, which looks best on OLED screens. **Accent colour** follows Windows by default. Pick one of the eight ready-made colours, or **Custom colour** to choose any colour with the sliders or a hex code.
+- **Exit in another country.** Import your own server file, as described above.
+- **Appearance.** System, Light or Dark. **Pure black** makes dark mode use true black, which looks best on OLED screens. **Accent colour** follows Windows by default. Pick one of the eight ready-made colours, or the dropper to choose any colour with the sliders or a hex code.
 - **Start with Windows.** SplitPass opens in the tray when you sign in, without an admin prompt. It does this with a Task Scheduler task named `SplitPass`, which runs with the highest rights you have. Turning the switch off deletes the task.
 - **Connect when it opens.** Turns SplitPass on as soon as it starts, in the mode you used last. Together with Start with Windows, your apps are unblocked from sign-in on.
 - **Keep running in the tray.** On by default. The close button hides the window and SplitPass stays connected in the tray. Turn it off to make the close button quit.
@@ -63,13 +80,15 @@ Only one SplitPass runs at a time. Opening it again brings the running one to th
 | Another program is using a network port | Close other VPN or proxy apps and try again. |
 | An engine is missing from the app folder, or has been changed or damaged | An antivirus may have removed or changed it. Download the release again, unzip it fresh, and add the folder to your antivirus exceptions if needed. |
 
+If a game says you aren't allowed to join, or some games are missing, see [Exit in another country](#exit-in-another-country).
+
 If a site still doesn't load:
 
-1. Press **Check connection** and read the line marked **Problem**.
+1. Press **Check connection** and read the lines with a warning sign.
 2. In light mode, change **Light mode method** in Settings and connect again.
 3. Switch to full mode. It works in more places than light mode.
 4. Still stuck? Open an issue and paste the output of **View logs**.
 
 ## Uninstall
 
-Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings and WARP identity too, delete `%APPDATA%\SplitPass`.
+Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings, WARP identity and server file too, delete `%APPDATA%\SplitPass`.

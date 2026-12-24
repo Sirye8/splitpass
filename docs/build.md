@@ -3,36 +3,37 @@
 ## Prerequisites
 
 - Windows 10 or 11, x64
-- [Flutter](https://docs.flutter.dev/get-started/install/windows) 3.35 or newer, stable channel
-- Visual Studio 2022 with the **Desktop development with C++** workload. Run `flutter doctor` to check. Flutter 3.35 can't use Visual Studio 2026 yet.
+- [Rust](https://rustup.rs), the current stable version, with the MSVC toolchain (the default on Windows)
+- Visual Studio or its Build Tools, with the **Desktop development with C++** workload
 
 ## Build
 
 ```powershell
 git clone https://github.com/Sirye8/splitpass.git
 cd splitpass
-flutter pub get
-flutter test
 .\tools\fetch_engines.ps1
-flutter build windows --release
+cargo test
+cargo build --release
+.\tools\package.ps1
 ```
 
-The app ends up in `build\windows\x64\runner\Release\`, with the engines in its `engines\` folder.
+The finished app is in `dist\SplitPass\`, ready to run. The first release build takes several minutes, because the Windows bindings are compiled for size.
 
-### With Visual Studio 2026 only
+## Where things are
 
-`flutter build windows` stops with a Visual Studio error, but by then it has written the files CMake needs. Build with the CMake that ships with Visual Studio instead, from a **Developer PowerShell for VS**:
-
-```powershell
-cmake -S windows -B build\vs18 -G "Visual Studio 18 2026" -A x64
-cmake --build build\vs18 --config Release --target INSTALL
-```
-
-The app lands in `build\vs18\runner\Release\`.
+| Path | What it does |
+| --- | --- |
+| `src/engine.rs` | One thread that runs a connection from start to finish: light mode, full mode, retries, errors |
+| `src/singbox.rs`, `src/warp.rs`, `src/exit.rs`, `src/relay.rs` | The sing-box config, the WARP identity, the imported server file, and the relay in front of it |
+| `src/proc.rs` | Starts the engines in a job object, so they can't outlive the app, and checks their hashes |
+| `src/check.rs` | The connection check |
+| `src/config.rs`, `src/targets.rs`, `src/secret.rs` | Settings, presets, and what is stored encrypted |
+| `src/app.rs`, `src/view.rs`, `src/model.rs` | The window and tray, the pages, and what their buttons do |
+| `src/ui.rs`, `src/gfx.rs`, `src/theme.rs` | Controls, drawing with Direct2D, and colours |
 
 ## Engines
 
-The engine binaries are never committed. `tools/fetch_engines.ps1` downloads the versions pinned in `tools/engines.json`, checks the SHA-256 of each archive and each file, and puts them in `windows\engines\`. It stops on any mismatch, and running it again changes nothing. The build copies that folder next to `splitpass.exe`. Without it the app still builds, but neither mode can start.
+The engine binaries are never committed. `tools/fetch_engines.ps1` downloads the versions pinned in `tools/engines.json`, checks the SHA-256 of each archive and each file, and puts them in `engines\`. It stops on any mismatch, and running it again changes nothing. SplitPass looks for that folder next to `splitpass.exe`.
 
 To update an engine, change its `version`, `url` and hashes in `tools/engines.json` (and its license in `licenses/` if that changed), then run the script.
 
@@ -40,31 +41,29 @@ If PowerShell refuses to run the script, use `powershell -ExecutionPolicy Bypass
 
 ## Run and debug
 
-SplitPass asks for admin rights at start, because WinDivert and the TUN adapter need them. `flutter run` from a normal terminal fails with error 740. Open PowerShell or VS Code with **Run as administrator** first, then:
+Release builds ask for admin rights at start, because WinDivert and the tunnel adapter need them. Debug builds don't, so `cargo run` opens the window from a normal terminal, and pressing Connect says that admin rights are missing.
 
-```powershell
-flutter run -d windows
-```
+Test helpers:
+
+- `cargo test shots -- --ignored` draws every page into `target\shots\` as pictures.
+- `$env:UPDATE_GOLDENS=1; cargo test` rewrites the expected sing-box configs in `tests\fixtures\` after a change you meant to make.
+- `reach` and `live` in `src/engine.rs` try the real servers. The comments above them say what they need.
 
 ## Package
 
-```powershell
-.\tools\package.ps1
-```
-
-It checks every engine file in the build against the hashes in `tools/engines.json`, then writes `dist\splitpass-windows-x64.zip` with the app, `LICENSE`, `NOTICE` and `licenses\`, plus a `.sha256` file next to it. Use `-Build` to package another build folder, such as `build\vs18\runner\Release`.
+`tools\package.ps1` checks every engine file against `tools/engines.json`. Then it puts the app, `LICENSE`, `NOTICE` and `licenses\` into `dist\SplitPass\` and writes `dist\splitpass-windows-x64.zip` with a `.sha256` file next to it.
 
 ## Release
 
-1. Set the version in `pubspec.yaml` (`1.1.0+1`) and `appVersion` in `lib/main.dart` (`'1.1'`), and commit it as `chore(release): set version to 1.1`.
+1. Set the version in `Cargo.toml` (`1.1.0`), run `cargo check` so `Cargo.lock` follows, and commit it as `chore(release): set version to 1.1`.
 2. Write the release notes in `.github/release-notes/v1.1.md`, with `## What's new`, `## What's fixed` and `## Upgrade` sections, and leave out any that are empty.
 3. Tag and push: `git tag -a v1.1 -m v1.1` then `git push origin v1.1`.
 
-`.github/workflows/release.yml` checks that the tag matches both version numbers and that the notes exist. Then it runs the tests, builds, packages, and opens a **draft** release with the zip and its checksum. Read the draft over, then publish it.
+`.github/workflows/release.yml` checks that the tag matches the version and that the notes exist. Then it runs the tests, builds, packages, and opens a **draft** release with the zip and its checksum. Read the draft over, then publish it.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every push:
 
-- `analyze-test` on `ubuntu-24.04` runs `flutter analyze` and `flutter test`, then runs `sing-box check` on `test/fixtures/singbox_golden.json`, so a config sing-box would reject fails CI and never reaches users.
-- `windows-build` on `windows-2022` fetches the engines, runs `flutter build windows --release` and checks that the engines landed in the build, since Windows builds can't run on Linux. It's pinned to 2022 because Flutter 3.35 doesn't detect the newer Visual Studio on `windows-latest`.
+- `check` on `ubuntu-24.04` checks the formatting, then runs `sing-box check` on the expected configs in `tests/fixtures/`, so a config sing-box would reject never reaches users.
+- `windows` on `windows-latest` runs the linter and the tests, which call Windows itself, then builds and packages the app.
