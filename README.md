@@ -73,7 +73,7 @@ To check the download, compare its hash with the `.sha256` file from the release
 Get-FileHash .\splitpass-windows-x64.zip -Algorithm SHA256
 ```
 
-There is no installer. To remove SplitPass, turn off Start with Windows in Settings, quit it from the tray and delete its folder, and `%APPDATA%\SplitPass` if you want your settings gone too.
+There is no installer. To remove SplitPass, turn off Start with Windows in Settings, quit it from the tray and delete its folder, and `%APPDATA%\SplitPass` if you want your settings gone too. Full mode also leaves an allow rule named `SplitPass` in Windows Firewall, which you can delete.
 
 ## Usage
 
@@ -94,7 +94,7 @@ Changes on the Apps tab apply the next time you connect. The [user guide](docs/u
 | Everything else | Unchanged | Your normal connection |
 | Speed cost | None | Only for the picked apps |
 
-In full mode, sing-box makes a network adapter named `SplitPass` and routes traffic by program name and domain. The WireGuard key reaches sing-box on standard input and is only ever saved encrypted. With your own server file, the picked apps go to that server instead of WARP. Some providers block WireGuard by its first packets, so a small relay inside SplitPass sends a few random ones ahead of them. If that still fails, it tries your server through WARP. The adapter goes away when you disconnect or close the app.
+In full mode, sing-box makes a network adapter named `SplitPass` and routes traffic by program name and domain. The WireGuard key reaches sing-box on standard input and is only ever saved encrypted. With your own server file, the picked apps go to that server instead of WARP. Some providers recognise WireGuard by its first packets and block it, so a small relay inside SplitPass sends a few random ones ahead of them. It does this for your own server and for the WARP servers that accept it. If your own server still can't be reached, SplitPass tries it through WARP. The adapter goes away when you disconnect or close the app.
 
 ## FAQ
 
