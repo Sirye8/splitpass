@@ -49,3 +49,8 @@ jobs:
         run: ./tools/fetch_engines.ps1
       - name: Package
         run: ./tools/package.ps1
+      - name: Check the setup file
+        shell: pwsh
+        run: |
+          $env:SETUP = (Get-Item dist/SplitPass-*-setup.exe).FullName
+          cargo test --locked setup_file -- --ignored
