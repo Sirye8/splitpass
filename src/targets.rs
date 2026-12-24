@@ -20,7 +20,13 @@ impl Target {
         let text = |k: &str| v[k].as_str().map(str::to_string);
         let list = |k: &str, fix: fn(&str) -> Option<String>| {
             let mut out: Vec<String> = vec![];
-            for s in v[k].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(fix) {
+            for s in v[k]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter_map(fix)
+            {
                 if !out.contains(&s) {
                     out.push(s);
                 }
@@ -41,10 +47,16 @@ impl Target {
 }
 
 /// One JSON file per app. A new preset needs a file and a line here.
-const PRESETS: &[&str] = &[include_str!("../assets/presets/discord.json"), include_str!("../assets/presets/roblox.json")];
+const PRESETS: &[&str] = &[
+    include_str!("../assets/presets/discord.json"),
+    include_str!("../assets/presets/roblox.json"),
+];
 
 pub fn presets() -> Vec<Target> {
-    PRESETS.iter().filter_map(|p| Target::from_json(&serde_json::from_str(p).ok()?)).collect()
+    PRESETS
+        .iter()
+        .filter_map(|p| Target::from_json(&serde_json::from_str(p).ok()?))
+        .collect()
 }
 
 /// A program's file name in lower case, from a name or a full path.
@@ -92,7 +104,10 @@ impl Endpoint {
     pub fn parse(s: &str) -> Option<Endpoint> {
         let (host, port) = s.rsplit_once(':')?;
         let port = port.parse().ok().filter(|p| *p > 0)?;
-        (!host.is_empty()).then(|| Endpoint { host: host.into(), port })
+        (!host.is_empty()).then(|| Endpoint {
+            host: host.into(),
+            port,
+        })
     }
 }
 impl fmt::Display for Endpoint {
@@ -111,8 +126,15 @@ const ENDPOINTS: &[(&str, u16)] = &[
 ];
 /// The servers to try, the one that worked last time first.
 pub fn endpoints(first: Option<&Endpoint>) -> Vec<Endpoint> {
-    let all = ENDPOINTS.iter().map(|(h, p)| Endpoint { host: h.to_string(), port: *p });
-    first.cloned().into_iter().chain(all.filter(|e| Some(e) != first)).collect()
+    let all = ENDPOINTS.iter().map(|(h, p)| Endpoint {
+        host: h.to_string(),
+        port: *p,
+    });
+    first
+        .cloned()
+        .into_iter()
+        .chain(all.filter(|e| Some(e) != first))
+        .collect()
 }
 
 #[cfg(test)]
@@ -121,15 +143,35 @@ mod tests {
     #[test]
     fn presets_load() {
         let p = presets();
-        assert_eq!(p.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["Discord", "Roblox"]);
-        assert!(p[1].processes.contains(&"robloxplayerinstaller.exe".to_string()));
-        assert!(p.iter().all(|t| !t.processes.is_empty() && !t.domains.is_empty()));
+        assert_eq!(
+            p.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+            ["Discord", "Roblox"]
+        );
+        assert!(
+            p[1].processes
+                .contains(&"robloxplayerinstaller.exe".to_string())
+        );
+        assert!(
+            p.iter()
+                .all(|t| !t.processes.is_empty() && !t.domains.is_empty())
+        );
     }
     #[test]
     fn programs() {
-        assert_eq!(normalize_process(r"C:\Games\My Game\Play.EXE").as_deref(), Some("play.exe"));
+        assert_eq!(
+            normalize_process(r"C:\Games\My Game\Play.EXE").as_deref(),
+            Some("play.exe")
+        );
         assert_eq!(normalize_process(" a.exe ").as_deref(), Some("a.exe"));
-        for bad in ["", ".exe", "game", "game.exe.bak", "a|b.exe", "a\"b.exe", "a\nb.exe"] {
+        for bad in [
+            "",
+            ".exe",
+            "game",
+            "game.exe.bak",
+            "a|b.exe",
+            "a\"b.exe",
+            "a\nb.exe",
+        ] {
             assert_eq!(normalize_process(bad), None, "{bad:?}");
         }
     }
@@ -144,7 +186,18 @@ mod tests {
         ] {
             assert_eq!(normalize_domain(from).as_deref(), Some(to), "{from}");
         }
-        for bad in ["", "localhost", "a b.com", "-a.com", "a-.com", "1.2.3.4", "exa_mple.com", "a..com", "a.c", "a.com\nb.com"] {
+        for bad in [
+            "",
+            "localhost",
+            "a b.com",
+            "-a.com",
+            "a-.com",
+            "1.2.3.4",
+            "exa_mple.com",
+            "a..com",
+            "a.c",
+            "a.com\nb.com",
+        ] {
             assert_eq!(normalize_domain(bad), None, "{bad:?}");
         }
     }
@@ -153,7 +206,10 @@ mod tests {
         let e = Endpoint::parse("162.159.192.1:1701").unwrap();
         let all = endpoints(Some(&e));
         assert_eq!((all.len(), &all[0]), (ENDPOINTS.len(), &e));
-        assert_eq!(endpoints(None)[0].to_string(), "engage.cloudflareclient.com:2408");
+        assert_eq!(
+            endpoints(None)[0].to_string(),
+            "engage.cloudflareclient.com:2408"
+        );
         for bad in ["", "host", ":80", "h:0", "h:99999", "h:x"] {
             assert_eq!(Endpoint::parse(bad), None, "{bad}");
         }

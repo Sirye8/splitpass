@@ -18,8 +18,11 @@ pub enum Look {
 }
 
 /// A GoodbyeDPI ready-made method, and how it is saved.
-pub const METHODS: &[(&str, &str, &str)] =
-    &[("mode9", "-9", "Standard (-9)"), ("mode7", "-7", "Alternative (-7)"), ("mode5", "-5", "Compatible (-5)")];
+pub const METHODS: &[(&str, &str, &str)] = &[
+    ("mode9", "-9", "Standard (-9)"),
+    ("mode7", "-7", "Alternative (-7)"),
+    ("mode5", "-5", "Compatible (-5)"),
+];
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
@@ -67,7 +70,8 @@ impl Default for Settings {
 pub fn parse_hex(s: &str) -> Option<u32> {
     let s = s.trim();
     let s = s.strip_prefix('#').unwrap_or(s);
-    (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| u32::from_str_radix(s, 16).ok())?
+    (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(s, 16).ok())?
 }
 
 impl Settings {
@@ -76,12 +80,30 @@ impl Settings {
     pub fn from_json(v: &Value) -> Settings {
         let d = Settings::default();
         let flag = |k: &str, d: bool| v[k].as_bool().unwrap_or(d);
-        let texts = |k: &str| v[k].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string);
+        let texts = |k: &str| {
+            v[k].as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+        };
         Settings {
-            mode: if v["mode"] == "light" { Mode::Light } else { d.mode },
-            method: METHODS.iter().position(|m| v["strategy"] == m.0).unwrap_or(d.method),
+            mode: if v["mode"] == "light" {
+                Mode::Light
+            } else {
+                d.mode
+            },
+            method: METHODS
+                .iter()
+                .position(|m| v["strategy"] == m.0)
+                .unwrap_or(d.method),
             presets: texts("enabledPresets").collect(),
-            custom: v["customTargets"].as_array().into_iter().flatten().filter_map(Target::from_json).collect(),
+            custom: v["customTargets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Target::from_json)
+                .collect(),
             endpoint: v["endpoint"].as_str().and_then(Endpoint::parse),
             look: match v["theme"].as_str() {
                 Some("light") => Look::Light,
@@ -121,12 +143,19 @@ impl Settings {
         })
     }
     pub fn active(&self, presets: &[Target]) -> Vec<Target> {
-        presets.iter().filter(|p| self.presets.contains(&p.id)).chain(&self.custom).cloned().collect()
+        presets
+            .iter()
+            .filter(|p| self.presets.contains(&p.id))
+            .chain(&self.custom)
+            .cloned()
+            .collect()
     }
 }
 
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("APPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join("SplitPass")
+    std::env::var_os("APPDATA")
+        .map_or_else(std::env::temp_dir, PathBuf::from)
+        .join("SplitPass")
 }
 
 /// Write beside the file and swap it in, so a crash never leaves half a file.
@@ -141,7 +170,9 @@ pub fn write_whole(path: &Path, data: &[u8]) -> std::io::Result<()> {
 
 /// A file that can't be read is kept as `.bad` for support.
 pub fn load(path: &Path) -> Settings {
-    let Ok(text) = std::fs::read(path) else { return Settings::default() };
+    let Ok(text) = std::fs::read(path) else {
+        return Settings::default();
+    };
     match serde_json::from_slice::<Value>(&text) {
         Ok(v) if v.is_object() => Settings::from_json(&v),
         _ => {
@@ -168,13 +199,30 @@ mod tests {
             "autostart": true, "closeToTray": false, "connectOnStart": true
         });
         let s = Settings::from_json(&old);
-        assert_eq!((s.mode, s.method, s.look, s.accent), (Mode::Light, 2, Look::Dark, Some(0x00897B)));
-        assert_eq!((s.presets.len(), s.custom[0].name.as_str(), s.endpoint.unwrap().port), (1, "Game", 500));
-        assert!(s.pure_black && s.autostart && !s.close_to_tray && s.connect_on_start && !s.use_exit);
+        assert_eq!(
+            (s.mode, s.method, s.look, s.accent),
+            (Mode::Light, 2, Look::Dark, Some(0x00897B))
+        );
+        assert_eq!(
+            (
+                s.presets.len(),
+                s.custom[0].name.as_str(),
+                s.endpoint.unwrap().port
+            ),
+            (1, "Game", 500)
+        );
+        assert!(
+            s.pure_black && s.autostart && !s.close_to_tray && s.connect_on_start && !s.use_exit
+        );
     }
     #[test]
     fn survives_a_round_trip_and_nonsense() {
-        let s = Settings { use_exit: true, exit_name: Some("NL#1".into()), accent: Some(0x0000FF), ..Default::default() };
+        let s = Settings {
+            use_exit: true,
+            exit_name: Some("NL#1".into()),
+            accent: Some(0x0000FF),
+            ..Default::default()
+        };
         assert_eq!(Settings::from_json(&s.to_json()), s);
         let junk = json!({"mode": 3, "strategy": [], "enabledPresets": "x", "customTargets": [1, {"id": "a"}],
             "endpoint": 4, "theme": "pink", "accent": "#12", "pureBlack": "yes"});
@@ -187,7 +235,10 @@ mod tests {
         std::fs::write(&p, "{oops").unwrap();
         assert_eq!(load(&p), Settings::default());
         assert!(d.0.join("settings.json.bad").exists() && !p.exists());
-        let s = Settings { pure_black: true, ..Default::default() };
+        let s = Settings {
+            pure_black: true,
+            ..Default::default()
+        };
         save(&p, &s).unwrap();
         assert_eq!(load(&p), s);
     }

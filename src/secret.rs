@@ -13,7 +13,9 @@ const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 pub fn b64(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
         for i in 0..4 {
             let digit = B64[(n >> (18 - 6 * i)) as usize & 63] as char;
             out.push(if i <= c.len() { digit } else { '=' });
@@ -48,7 +50,11 @@ pub fn is_key(s: &str) -> bool {
 
 pub fn sha256(data: &[u8]) -> Option<String> {
     let mut out = [0u8; 32];
-    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, data, &mut out).ok().ok()? };
+    unsafe {
+        BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, data, &mut out)
+            .ok()
+            .ok()?
+    };
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }
 pub fn random(buf: &mut [u8]) {
@@ -62,12 +68,24 @@ const ENTROPY: &[u8] = b"SplitPass WARP identity v1";
 
 /// Windows encryption for this user on this PC only.
 fn crypt(data: &[u8], lock: bool) -> Option<Vec<u8>> {
-    let blob = |d: &[u8]| CRYPT_INTEGER_BLOB { cbData: d.len() as u32, pbData: d.as_ptr() as _ };
+    let blob = |d: &[u8]| CRYPT_INTEGER_BLOB {
+        cbData: d.len() as u32,
+        pbData: d.as_ptr() as _,
+    };
     let (src, salt, mut out) = (blob(data), blob(ENTROPY), CRYPT_INTEGER_BLOB::default());
     unsafe {
         let flags = CRYPTPROTECT_UI_FORBIDDEN;
         if lock {
-            CryptProtectData(&src, PCWSTR::null(), Some(&salt), None, None, flags, &mut out).ok()?;
+            CryptProtectData(
+                &src,
+                PCWSTR::null(),
+                Some(&salt),
+                None,
+                None,
+                flags,
+                &mut out,
+            )
+            .ok()?;
         } else {
             CryptUnprotectData(&src, None, Some(&salt), None, None, flags, &mut out).ok()?;
         }
@@ -99,7 +117,8 @@ impl Vault {
         })
     }
     pub fn write(&self, v: &Value) -> Result<(), String> {
-        let sealed = crypt(v.to_string().as_bytes(), true).ok_or("Windows couldn't encrypt the file.")?;
+        let sealed =
+            crypt(v.to_string().as_bytes(), true).ok_or("Windows couldn't encrypt the file.")?;
         write_whole(&self.0, b64(&sealed).as_bytes()).map_err(|e| e.to_string())
     }
     pub fn delete(&self) {
@@ -117,7 +136,13 @@ mod tests {
     use serde_json::json;
     #[test]
     fn base64() {
-        for (plain, code) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")] {
+        for (plain, code) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foobar", "Zm9vYmFy"),
+        ] {
             assert_eq!(b64(plain.as_bytes()), code);
             assert_eq!(unb64(code).unwrap(), plain.as_bytes());
         }
@@ -130,7 +155,10 @@ mod tests {
     }
     #[test]
     fn hashes() {
-        assert_eq!(sha256(b"abc").unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            sha256(b"abc").unwrap(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
     #[test]
     fn keys_are_encrypted_and_bad_files_move_aside() {
@@ -138,8 +166,15 @@ mod tests {
         let v = Vault(d.0.join("warp.json"));
         assert_eq!(v.read(|v| Some(v.clone())), None);
         v.write(&json!({"key": "secret-words"})).unwrap();
-        assert!(!std::fs::read_to_string(v.path()).unwrap().contains("secret"));
-        assert_eq!(v.read(|v| v["key"].as_str().map(str::to_string)).as_deref(), Some("secret-words"));
+        assert!(
+            !std::fs::read_to_string(v.path())
+                .unwrap()
+                .contains("secret")
+        );
+        assert_eq!(
+            v.read(|v| v["key"].as_str().map(str::to_string)).as_deref(),
+            Some("secret-words")
+        );
         std::fs::write(v.path(), "not ours").unwrap();
         assert_eq!(v.read(|v| Some(v.clone())), None);
         assert!(d.0.join("warp.json.bad").exists() && !v.path().exists());

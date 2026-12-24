@@ -1,0 +1,166 @@
+{
+  "dns": {
+    "final": "plain",
+    "rules": [
+      {
+        "action": "route",
+        "domain_suffix": [
+          "discord.gg",
+          "rbxcdn.com",
+          "roblox.com"
+        ],
+        "server": "cf"
+      }
+    ],
+    "servers": [
+      {
+        "detour": "exit",
+        "server": "1.1.1.1",
+        "tag": "cf",
+        "type": "https"
+      },
+      {
+        "server": "1.1.1.1",
+        "tag": "plain",
+        "type": "udp"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "endpoints": [
+    {
+      "address": [
+        "172.16.0.2/32",
+        "2606:4700:110:8a36::2/128"
+      ],
+      "mtu": 1280,
+      "peers": [
+        {
+          "address": "engage.cloudflareclient.com",
+          "allowed_ips": [
+            "0.0.0.0/0",
+            "::/0"
+          ],
+          "port": 2408,
+          "public_key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+          "reserved": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "tag": "warp",
+      "type": "wireguard"
+    },
+    {
+      "address": [
+        "10.2.0.2/32"
+      ],
+      "mtu": 1420,
+      "peers": [
+        {
+          "address": "192.168.1.5",
+          "allowed_ips": [
+            "0.0.0.0/0"
+          ],
+          "persistent_keepalive_interval": 25,
+          "port": 40000,
+          "public_key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk="
+        }
+      ],
+      "private_key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "tag": "exit",
+      "type": "wireguard"
+    }
+  ],
+  "inbounds": [
+    {
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "interface_name": "SplitPass",
+      "stack": "system",
+      "strict_route": true,
+      "tag": "tun-in",
+      "type": "tun"
+    }
+  ],
+  "log": {
+    "level": "info",
+    "timestamp": false
+  },
+  "outbounds": [
+    {
+      "tag": "direct",
+      "type": "direct"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "plain",
+    "final": "direct",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": "dns"
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "one.one.one.one"
+        ],
+        "outbound": "warp",
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:splitpass\\.exe)$"
+        ]
+      },
+      {
+        "action": "route",
+        "outbound": "warp",
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:robloxplayerinstaller\\.exe)$"
+        ]
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "rbxcdn.com"
+        ],
+        "outbound": "warp"
+      },
+      {
+        "action": "route",
+        "outbound": "exit",
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:discord\\.exe|robloxplayerbeta\\.exe|robloxplayerinstaller\\.exe)$"
+        ]
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "discord.gg",
+          "rbxcdn.com",
+          "roblox.com"
+        ],
+        "outbound": "exit"
+      },
+      {
+        "action": "route",
+        "domain_suffix": [
+          "cloudflare.com"
+        ],
+        "outbound": "exit",
+        "process_path_regex": [
+          "(?i)(?:^|[\\\\/])(?:splitpass\\.exe)$"
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,16 @@
 //! SplitPass gets blocked apps working again and leaves the rest of the PC alone.
+pub mod autostart;
+pub mod check;
 pub mod config;
+pub mod engine;
+pub mod exit;
+pub mod net;
+pub mod proc;
+pub mod relay;
 pub mod secret;
+pub mod singbox;
 pub mod targets;
+pub mod warp;
 
 #[cfg(test)]
 pub mod testing {
