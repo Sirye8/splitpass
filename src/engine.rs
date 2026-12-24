@@ -13,7 +13,7 @@ use crate::{
 use std::{
     collections::{BTreeSet, VecDeque},
     net::Ipv4Addr,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex,
         atomic::{AtomicBool, Ordering::Relaxed},
@@ -112,6 +112,7 @@ pub struct World {
     pub launch: Box<dyn Fn(&Job, Say) -> std::io::Result<Child> + Send + Sync>,
     pub cards: Box<dyn Fn() -> Vec<Card> + Send + Sync>,
     pub check: Box<dyn Fn(&str) -> Result<Vec<std::fs::File>, String> + Send + Sync>,
+    pub firewall: fn(&Path) -> Result<(), String>,
     pub identity: fn() -> Option<Identity>,
     pub register: fn() -> Result<Identity, Refusal>,
     pub exit: fn() -> Option<Exit>,
@@ -135,6 +136,7 @@ impl World {
             launch: Box::new(Child::start),
             cards: Box::new(net::cards),
             check: Box::new(move |e| proc::check_files(&folder, e)),
+            firewall: proc::open_firewall,
             identity: warp::load,
             register: || {
                 let me = warp::register()?;
@@ -416,6 +418,13 @@ impl Run<'_> {
         });
         (self.s.world.launch)(job, say).map_err(|e| self.explain(&e.to_string()).into())
     }
+    fn adapter_busy(&self) -> bool {
+        let l = self.s.log.lock().unwrap();
+        l.iter()
+            .rev()
+            .take(40)
+            .any(|l| l.contains("configure tun interface") && l.contains("Element not found"))
+    }
     fn explain(&self, reason: &str) -> String {
         let l = self.s.log.lock().unwrap();
         explain(l.iter().rev().take(40).map(String::as_str).chain([reason]))
@@ -480,6 +489,12 @@ impl Run<'_> {
             return Err(NOT_ADMIN.into());
         }
         let _files = (w.check)("sing-box")?;
+        let (exe, open) = (w.engines.join("sing-box\\sing-box.exe"), w.firewall);
+        if let Err(e) = self.aside(move || open(&exe))? {
+            self.s.note(&format!(
+                "Windows Firewall wouldn't take the rule for sing-box: {e}"
+            ));
+        }
         let vpns = net::other_vpns(&(w.cards)());
         if !vpns.is_empty() {
             return Err(format!(
@@ -500,9 +515,11 @@ impl Run<'_> {
         let mut retry = Retry::default();
         loop {
             let mut t = self.connect(p, &me, first.as_ref(), exit.as_ref())?;
-            first = Some(t.endpoint.clone());
+            if t.warp {
+                first = Some(t.endpoint.clone());
+            }
             let on = Status {
-                endpoint: first.clone(),
+                endpoint: t.warp.then(|| t.endpoint.clone()),
                 country: t.country.clone(),
                 exit: exit.as_ref().map(|e| e.name.clone()),
                 ..Status::new(State::On)
@@ -596,7 +613,11 @@ impl Run<'_> {
                 self.close(t);
                 break;
             }
-            if !with_warp || self.warp_answers(&mut t, singbox::WARP_TRACE)? {
+            if !with_warp {
+                return Ok(t);
+            }
+            if self.warp_answers(&mut t, singbox::WARP_TRACE)? {
+                t.warp = true;
                 return Ok(t);
             }
             self.close(t);
@@ -604,7 +625,7 @@ impl Run<'_> {
 
         self.s
             .note("Your server didn't answer directly, trying through WARP");
-        for ep in warps.iter().take(4) {
+        for ep in warps.iter().take(2) {
             let mut t = self.open(p, me, ep, Way::Nested(e), card)?;
             if self.warp_answers(&mut t, singbox::WARP_TRACE)? {
                 if self.abroad(&mut t, 15)? {
@@ -669,11 +690,19 @@ impl Run<'_> {
             input: singbox::config(&p.processes, &p.domains, me, &at, way).to_string(),
         };
         let mut child = self.launch(&job)?;
+        let mut again = true;
         // Making the adapter takes a slow PC several seconds, and the checks after this
         // only have so much time.
         let end = Instant::now() + self.secs(15);
         let woke = loop {
             let w = self.wait(self.secs(1) / 10, Some(&mut child));
+            // Windows may still be busy removing the adapter of the last connection.
+            if matches!(w, Woke::Died(_)) && again && self.adapter_busy() {
+                again = false;
+                self.nap(self.secs(2))?;
+                child = self.launch(&job)?;
+                continue;
+            }
             if !matches!(w, Woke::Time) || self.s.ready.load(Relaxed) || Instant::now() > end {
                 break w;
             }
@@ -684,6 +713,7 @@ impl Run<'_> {
                 relays,
                 card,
                 endpoint: ep.clone(),
+                warp: matches!(way, Way::Warp | Way::Nested(_)),
                 country: None,
             }),
             Woke::Over => {
@@ -815,6 +845,8 @@ struct Tunnel {
     relays: Vec<Relay>,
     card: Ipv4Addr,
     endpoint: Endpoint,
+    /// The WARP server was seen working, so it is worth remembering.
+    warp: bool,
     country: Option<String>,
 }
 /// GoodbyeDPI while it runs. It splits up the start of a secure connection, so the
@@ -1033,6 +1065,7 @@ mod tests {
                 c
             }),
             check: Box::new(|_| Ok(vec![])),
+            firewall: |_| Ok(()),
             identity: || Some(warp::sample()),
             register: || Err(Refusal::Unreachable),
             exit: || Some(exit::sample()),
@@ -1289,6 +1322,13 @@ mod tests {
                 .contains("tunnel adapter")
         );
         assert_eq!(r.started().len(), 1);
+        let r = rig("busy", all_good, |_| {});
+        *r.fake.say.lock().unwrap() =
+            "FATAL configure tun interface: set ipv4 address: Element not found.";
+        r.fake.crash.store(1, SeqCst);
+        r.engine.start(profile(Mode::Full, false));
+        r.until(State::On);
+        assert_eq!(r.started().len(), 2);
     }
     #[test]
     fn a_leftover_adapter_is_reported() {
@@ -1446,7 +1486,12 @@ mod tests {
         };
         let vpn = || net::cards().iter().any(|c| c.name == singbox::ADAPTER);
         let e = Engine::new(World::real(), || {});
-        let mut modes = vec![(Mode::Light, false), (Mode::Full, false)];
+        let only = std::env::var("LIVE_ONLY").is_ok();
+        let mut modes = if only {
+            vec![]
+        } else {
+            vec![(Mode::Light, false), (Mode::Full, false)]
+        };
         if let Some(f) = std::env::var_os("LIVE_CONF") {
             say(format!("import: {:?}", crate::exit::import(f.as_ref())));
             modes.push((Mode::Full, true));

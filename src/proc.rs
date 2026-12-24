@@ -119,6 +119,49 @@ fn die_with_us(p: &std::process::Child) {
     }
 }
 
+/// Runs one of Windows' own command line tools and waits for it.
+pub fn tool(name: &str, args: &[&str]) -> std::result::Result<(), String> {
+    // By its full path, so a same-named program elsewhere never runs as administrator.
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    let o = Command::new(Path::new(&root).join("System32").join(name))
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if o.status.success() {
+        return Ok(());
+    }
+    // netsh writes its errors to the normal output.
+    let said = if o.stderr.is_empty() {
+        o.stdout
+    } else {
+        o.stderr
+    };
+    Err(String::from_utf8_lossy(&said).trim().to_string())
+}
+
+/// Lets `exe` through Windows Firewall. Windows asks about sing-box when it first runs, and
+/// the answer often blocks it on public networks. Our own adapter counts as one, so nothing
+/// in the tunnel would work. A block always wins, so old rules for this file go first.
+pub fn open_firewall(exe: &Path) -> std::result::Result<(), String> {
+    let program = format!("program={}", exe.display());
+    let rule = ["advfirewall", "firewall"];
+    let _ = tool(
+        "netsh.exe",
+        &[&rule[..], &["delete", "rule", "name=all", &program]].concat(),
+    );
+    let add = [
+        "add",
+        "rule",
+        "name=SplitPass",
+        "dir=in",
+        "action=allow",
+        "profile=any",
+        &program,
+    ];
+    tool("netsh.exe", &[&rule[..], &add].concat())
+}
+
 pub fn is_admin() -> bool {
     unsafe {
         let mut token = HANDLE::default();

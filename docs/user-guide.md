@@ -91,4 +91,4 @@ If a site still doesn't load:
 
 ## Uninstall
 
-Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings, WARP identity and server file too, delete `%APPDATA%\SplitPass`.
+Turn off **Start with Windows**, quit SplitPass from the tray, and delete its folder. To remove your settings, WARP identity and server file too, delete `%APPDATA%\SplitPass`. Full mode also adds an allow rule named `SplitPass` to Windows Firewall, which you can delete there.

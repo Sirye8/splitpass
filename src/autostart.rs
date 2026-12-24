@@ -1,6 +1,6 @@
 //! Start with Windows, through a Task Scheduler task with administrator rights, so there is
 //! no admin prompt at every sign-in.
-use std::{os::windows::process::CommandExt, path::Path, process::Command};
+use std::path::Path;
 
 const TASK: &str = "SplitPass";
 /// What the task starts the app with: it opens in the tray.
@@ -52,19 +52,7 @@ pub fn disable() -> Result<(), String> {
 }
 
 fn schtasks(args: &[&str]) -> Result<(), String> {
-    // By its full path, so a same-named program elsewhere never runs as administrator.
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
-    let exe = Path::new(&root).join("System32\\schtasks.exe");
-    let o = Command::new(exe)
-        .args(args)
-        .creation_flags(0x0800_0000)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if o.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&o.stderr).trim().to_string())
-    }
+    crate::proc::tool("schtasks.exe", args)
 }
 
 /// Battery and run-time limits are off, so a laptop never skips it or ends it after three days.
