@@ -33,11 +33,30 @@ pub struct Profile {
 }
 impl Profile {
     /// Sorted, so the same choices always give the same configuration.
-    pub fn new(mode: Mode, method: usize, targets: &[Target], endpoint: Option<Endpoint>, use_exit: bool) -> Profile {
+    pub fn new(
+        mode: Mode,
+        method: usize,
+        targets: &[Target],
+        endpoint: Option<Endpoint>,
+        use_exit: bool,
+    ) -> Profile {
         let all = |f: fn(&Target) -> &Vec<String>| {
-            targets.iter().flat_map(f).cloned().collect::<BTreeSet<_>>().into_iter().collect()
+            targets
+                .iter()
+                .flat_map(f)
+                .cloned()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect()
         };
-        Profile { mode, method, processes: all(|t| &t.processes), domains: all(|t| &t.domains), endpoint, use_exit }
+        Profile {
+            mode,
+            method,
+            processes: all(|t| &t.processes),
+            domains: all(|t| &t.domains),
+            endpoint,
+            use_exit,
+        }
     }
     pub fn is_empty(&self) -> bool {
         self.domains.is_empty() && (self.mode == Mode::Light || self.processes.is_empty())
@@ -66,8 +85,15 @@ pub struct Status {
     pub exit: Option<String>,
 }
 impl Status {
-    fn new(state: State) -> Status {
-        Status { state, problem: None, since: None, endpoint: None, country: None, exit: None }
+    pub fn new(state: State) -> Status {
+        Status {
+            state,
+            problem: None,
+            since: None,
+            endpoint: None,
+            country: None,
+            exit: None,
+        }
     }
     pub fn busy(&self) -> bool {
         !matches!(self.state, State::Off | State::Failed)
@@ -117,8 +143,12 @@ impl World {
             },
             exit: exit::load,
             admin: proc::is_admin,
-            other_dpi: || proc::service_runs("GoodbyeDPI", false) || proc::is_running("goodbyedpi.exe"),
-            unload: || !proc::service_runs("WinDivert", false) || !proc::service_runs("WinDivert", true),
+            other_dpi: || {
+                proc::service_runs("GoodbyeDPI", false) || proc::is_running("goodbyedpi.exe")
+            },
+            unload: || {
+                !proc::service_runs("WinDivert", false) || !proc::service_runs("WinDivert", true)
+            },
             pace: 1.0,
         }
     }
@@ -193,18 +223,36 @@ impl Engine {
                         if run.over() {
                             continue;
                         }
-                        let result = if p.mode == Mode::Light { run.light(&p) } else { run.full(&p) };
+                        let result = if p.mode == Mode::Light {
+                            run.light(&p)
+                        } else {
+                            run.full(&p)
+                        };
                         match result {
-                            Err(Stop::Problem(why)) => {
-                                s.show(turn, Status { problem: Some(why), ..Status::new(State::Failed) })
-                            }
+                            Err(Stop::Problem(why)) => s.show(
+                                turn,
+                                Status {
+                                    problem: Some(why),
+                                    ..Status::new(State::Failed)
+                                },
+                            ),
                             Err(Stop::Asked(l)) => leftover = l,
                             Ok(never) => match never {},
                         }
                     }
                     Cmd::Stop(turn) => {
-                        let state = if leftover.is_some() { State::Failed } else { State::Off };
-                        s.show(turn, Status { problem: leftover.take(), ..Status::new(state) });
+                        let state = if leftover.is_some() {
+                            State::Failed
+                        } else {
+                            State::Off
+                        };
+                        s.show(
+                            turn,
+                            Status {
+                                problem: leftover.take(),
+                                ..Status::new(state)
+                            },
+                        );
                     }
                     Cmd::Quit(done) => {
                         let _ = done.send(());
@@ -284,10 +332,12 @@ enum Woke {
 const NOT_ADMIN: &str = "SplitPass needs to run as administrator, because both modes use a network driver. Close it, \
     then right-click splitpass.exe and choose \"Run as administrator\".";
 const NO_WARP: &str = "None of the WARP servers answered. Your network may block WARP. Try light mode, or try again on another network.";
-const NO_EXIT_FILE: &str = "The saved server file can't be read on this PC. Import it again in Settings.";
+const NO_EXIT_FILE: &str =
+    "The saved server file can't be read on this PC. Import it again in Settings.";
 const EXIT_SILENT: &str = "Your own server didn't answer. A new file can take a few minutes to start working, and a free account \
     allows one connection at a time. If it keeps failing, import a new file in Settings.";
-const OFFLINE: &str = "This PC isn't connected to a network. Connect to Wi-Fi or plug in the cable, then try again.";
+const OFFLINE: &str =
+    "This PC isn't connected to a network. Connect to Wi-Fi or plug in the cable, then try again.";
 
 /// One connection, from start to stop.
 struct Run<'a> {
@@ -321,7 +371,11 @@ impl Run<'_> {
         }
     }
     fn nap(&self, d: Duration) -> Result<(), Stop> {
-        if let Woke::Over = self.wait(d, None) { Err(Stop::Asked(None)) } else { Ok(()) }
+        if let Woke::Over = self.wait(d, None) {
+            Err(Stop::Asked(None))
+        } else {
+            Ok(())
+        }
     }
     /// Runs something slow on the side, so a stop doesn't have to wait for it.
     fn aside<T: Send + 'static>(&self, f: impl FnOnce() -> T + Send + 'static) -> Result<T, Stop> {
@@ -357,7 +411,14 @@ impl Run<'_> {
         explain(l.iter().rev().take(40).map(String::as_str).chain([reason]))
     }
     fn say_on(&self, s: Status) {
-        self.s.show(self.turn, Status { state: State::On, since: Some(Instant::now()), ..s });
+        self.s.show(
+            self.turn,
+            Status {
+                state: State::On,
+                since: Some(Instant::now()),
+                ..s
+            },
+        );
     }
 
     // ---- light mode ----
@@ -419,7 +480,11 @@ impl Run<'_> {
             .into());
         }
         // Never fall back to plain WARP on our own: the apps would show the wrong country.
-        let exit = if p.use_exit { Some((w.exit)().ok_or(NO_EXIT_FILE)?) } else { None };
+        let exit = if p.use_exit {
+            Some((w.exit)().ok_or(NO_EXIT_FILE)?)
+        } else {
+            None
+        };
         let me = self.identity(p)?;
         let mut first = p.endpoint.clone();
         let mut retry = Retry::default();
@@ -460,7 +525,8 @@ impl Run<'_> {
         let register = w.register;
         let mut r = self.aside(register)?;
         if r.as_ref().err() == Some(&Refusal::Unreachable) {
-            self.s.note("Cloudflare can't be reached, trying with GoodbyeDPI's help");
+            self.s
+                .note("Cloudflare can't be reached, trying with GoodbyeDPI's help");
             match Dpi::start(self, p.method, &[warp::API_DOMAIN.into()]) {
                 Ok(_dpi) => r = self.aside(register)?,
                 Err(Stop::Problem(why)) => self.s.note(&why),
@@ -478,7 +544,13 @@ impl Run<'_> {
     }
 
     /// Tries the WARP servers in turn until one works, and then the server abroad.
-    fn connect(&self, p: &Profile, me: &Identity, first: Option<&Endpoint>, exit: Option<&Exit>) -> Result<Tunnel, Stop> {
+    fn connect(
+        &self,
+        p: &Profile,
+        me: &Identity,
+        first: Option<&Endpoint>,
+        exit: Option<&Exit>,
+    ) -> Result<Tunnel, Stop> {
         for ep in endpoints(first) {
             self.s.note(&format!("Trying WARP server {ep}"));
             let Some(e) = exit else {
@@ -492,7 +564,8 @@ impl Run<'_> {
                 continue;
             };
             let card = net::own_address(&(self.s.world.cards)()).ok_or(OFFLINE)?;
-            let relay = Relay::start(card, e.host, e.port).map_err(|e| format!("Couldn't set up the connection to your server ({e})."))?;
+            let relay = Relay::start(card, e.host, e.port)
+                .map_err(|e| format!("Couldn't set up the connection to your server ({e})."))?;
             let at = relay.at;
             // Long enough to try all three of its ports.
             match self.abroad(p, me, &ep, Way::Direct(e, at), Some((relay, card)), 17)? {
@@ -500,7 +573,8 @@ impl Run<'_> {
                 Abroad::NoWarp => continue,
                 Abroad::No => {}
             }
-            self.s.note("Your server didn't answer directly, trying through WARP");
+            self.s
+                .note("Your server didn't answer directly, trying through WARP");
             if let Abroad::Yes(t) = self.abroad(p, me, &ep, Way::Nested(e), None, 15)? {
                 return Ok(t);
             }
@@ -508,10 +582,26 @@ impl Run<'_> {
         }
         Err(NO_WARP.into())
     }
-    fn abroad(&self, p: &Profile, me: &Identity, ep: &Endpoint, way: Way, relay: Option<(Relay, Ipv4Addr)>, secs: u64) -> Result<Abroad, Stop> {
+    fn abroad(
+        &self,
+        p: &Profile,
+        me: &Identity,
+        ep: &Endpoint,
+        way: Way,
+        relay: Option<(Relay, Ipv4Addr)>,
+        secs: u64,
+    ) -> Result<Abroad, Stop> {
         let mut t = self.open(p, me, ep, way, relay)?;
         // This also proves that our own requests go into the tunnel by now.
-        if self.probe(&mut t, singbox::WARP_TRACE, self.secs(8), singbox::says_warp)?.is_none() {
+        if self
+            .probe(
+                &mut t,
+                singbox::WARP_TRACE,
+                self.secs(8),
+                singbox::says_warp,
+            )?
+            .is_none()
+        {
             self.close(t);
             return Ok(Abroad::NoWarp);
         }
@@ -524,16 +614,30 @@ impl Run<'_> {
         Ok(Abroad::No)
     }
 
-    fn open(&self, p: &Profile, me: &Identity, ep: &Endpoint, way: Way, relay: Option<(Relay, Ipv4Addr)>) -> Result<Tunnel, Stop> {
+    fn open(
+        &self,
+        p: &Profile,
+        me: &Identity,
+        ep: &Endpoint,
+        way: Way,
+        relay: Option<(Relay, Ipv4Addr)>,
+    ) -> Result<Tunnel, Stop> {
         let job = Job {
             exe: self.s.world.engines.join("sing-box\\sing-box.exe"),
-            args: ["run", "-c", "stdin", "--disable-color"].map(String::from).to_vec(),
+            args: ["run", "-c", "stdin", "--disable-color"]
+                .map(String::from)
+                .to_vec(),
             // It holds the private keys, so it never touches the disk.
             input: singbox::config(&p.processes, &p.domains, me, ep, way).to_string(),
         };
         let mut child = self.launch(&job)?;
         match self.wait(self.secs(1), Some(&mut child)) {
-            Woke::Time => Ok(Tunnel { child, relay, endpoint: ep.clone(), country: None }),
+            Woke::Time => Ok(Tunnel {
+                child,
+                relay,
+                endpoint: ep.clone(),
+                country: None,
+            }),
             Woke::Over => {
                 self.adapter_gone(child);
                 Err(Stop::Asked(None))
@@ -544,7 +648,13 @@ impl Run<'_> {
     }
 
     /// Asks `url` until the answer is right or the time is up.
-    fn probe(&self, t: &mut Tunnel, url: &'static str, time: Duration, good: impl Fn(&str) -> bool) -> Result<Option<String>, Stop> {
+    fn probe(
+        &self,
+        t: &mut Tunnel,
+        url: &'static str,
+        time: Duration,
+        good: impl Fn(&str) -> bool,
+    ) -> Result<Option<String>, Stop> {
         let end = Instant::now() + time;
         loop {
             let left = end.saturating_duration_since(Instant::now());
@@ -576,7 +686,10 @@ impl Run<'_> {
     fn watch(&self, t: &mut Tunnel, abroad: bool) -> Result<Option<i32>, Stop> {
         let (mut round, mut silent) = (0, 0);
         loop {
-            match self.wait(self.secs(if abroad { 20 } else { 3600 }), Some(&mut t.child)) {
+            match self.wait(
+                self.secs(if abroad { 20 } else { 3600 }),
+                Some(&mut t.child),
+            ) {
                 Woke::Over => return Err(Stop::Asked(None)),
                 Woke::Died(code) => return Ok(Some(code)),
                 Woke::Time if !abroad => continue,
@@ -625,7 +738,10 @@ impl Run<'_> {
     fn leftover(&self) -> Option<String> {
         // Windows removes the adapter by itself, a moment after sing-box is gone.
         let end = Instant::now() + self.secs(3);
-        while (self.s.world.cards)().iter().any(|c| c.name == singbox::ADAPTER) {
+        while (self.s.world.cards)()
+            .iter()
+            .any(|c| c.name == singbox::ADAPTER)
+        {
             if Instant::now() > end {
                 return Some("SplitPass is off, but its network adapter is still there. Restarting Windows removes it.".into());
             }
@@ -673,12 +789,24 @@ impl<'a> Dpi<'a> {
         let cant = |e| format!("Couldn't save the list of sites ({e}).");
         // One site per line; its subdomains count too.
         write_whole(&w.blacklist, format!("{}\n", domains.join("\n")).as_bytes()).map_err(cant)?;
-        let job = Job { exe: w.engines.join("goodbyedpi\\goodbyedpi.exe"), args: dpi_args(method, &w.blacklist.to_string_lossy()), input: String::new() };
+        let job = Job {
+            exe: w.engines.join("goodbyedpi\\goodbyedpi.exe"),
+            args: dpi_args(method, &w.blacklist.to_string_lossy()),
+            input: String::new(),
+        };
         let mut child = run.launch(&job)?;
         match run.wait(run.secs(2), Some(&mut child)) {
-            Woke::Time => Ok(Dpi { child, s: run.s, _files: files }),
+            Woke::Time => Ok(Dpi {
+                child,
+                s: run.s,
+                _files: files,
+            }),
             Woke::Over => {
-                drop(Dpi { child, s: run.s, _files: files });
+                drop(Dpi {
+                    child,
+                    s: run.s,
+                    _files: files,
+                });
                 Err(Stop::Asked(None))
             }
             Woke::Died(code) => Err(run.explain(&format!("exit code {code}")).into()),
@@ -692,7 +820,9 @@ impl Drop for Dpi<'_> {
         self.child.kill();
         let w = &self.s.world;
         if (w.other_dpi)() {
-            return self.s.note("WinDivert stays loaded because another GoodbyeDPI uses it");
+            return self
+                .s
+                .note("WinDivert stays loaded because another GoodbyeDPI uses it");
         }
         let end = Instant::now() + w.secs(3);
         while !(w.unload)() {
@@ -705,8 +835,21 @@ impl Drop for Dpi<'_> {
 }
 /// Plain DNS goes to Cloudflare, so a false answer from the provider can't send apps astray.
 fn dpi_args(method: usize, blacklist: &str) -> Vec<String> {
-    let dns = ["--dns-addr", "1.1.1.1", "--dns-port", "53", "--dnsv6-addr", "2606:4700:4700::1111", "--dnsv6-port", "53"];
-    [METHODS[method].1, "--blacklist", blacklist].into_iter().chain(dns).map(String::from).collect()
+    let dns = [
+        "--dns-addr",
+        "1.1.1.1",
+        "--dns-port",
+        "53",
+        "--dnsv6-addr",
+        "2606:4700:4700::1111",
+        "--dnsv6-port",
+        "53",
+    ];
+    [METHODS[method].1, "--blacklist", blacklist]
+        .into_iter()
+        .chain(dns)
+        .map(String::from)
+        .collect()
 }
 
 /// Turns what an engine printed before it ended into something to act on.
@@ -724,7 +867,10 @@ fn explain<'a>(lines: impl Iterator<Item = &'a str>) -> String {
     if says(&["wintun", "configure tun", "create tun", "tun interface"]) {
         return "Windows wouldn't create the tunnel adapter. Close other VPN apps and try again. If it keeps happening, restart Windows.".into();
     }
-    if says(&["only one usage of each socket address", "address already in use"]) {
+    if says(&[
+        "only one usage of each socket address",
+        "address already in use",
+    ]) {
         return "Another program is using a network port SplitPass needs. Close other VPN or proxy apps and try again.".into();
     }
     if says(&["decode config", "unmarshal", "unknown field"]) {
@@ -762,9 +908,18 @@ mod tests {
         dir: Dir,
     }
     fn wifi(ip: &str) -> Card {
-        Card { name: "Wi-Fi".into(), v4: ip.parse().ok(), gateway: true, metric: 1 }
+        Card {
+            name: "Wi-Fi".into(),
+            v4: ip.parse().ok(),
+            gateway: true,
+            metric: 1,
+        }
     }
-    fn rig(name: &str, web: fn(&str, &Value) -> Option<String>, change: impl FnOnce(&mut World)) -> Rig {
+    fn rig(
+        name: &str,
+        web: fn(&str, &Value) -> Option<String>,
+        change: impl FnOnce(&mut World),
+    ) -> Rig {
         let dir = Dir::new(&format!("engine-{name}"));
         let fake = Arc::new(Fake::default());
         *fake.web.lock().unwrap() = Some(web);
@@ -774,27 +929,53 @@ mod tests {
             engines: dir.0.clone(),
             blacklist: dir.0.join("blacklist.txt"),
             fetch: Arc::new(move |url, _| {
-                let now = f1.started.lock().unwrap().last().cloned().unwrap_or_default();
+                let now = f1
+                    .started
+                    .lock()
+                    .unwrap()
+                    .last()
+                    .cloned()
+                    .unwrap_or_default();
                 let web = f1.web.lock().unwrap().unwrap();
-                web(url, &now).map(|body| Reply { status: 200, body }).ok_or(Trouble::Timeout)
+                web(url, &now)
+                    .map(|body| Reply { status: 200, body })
+                    .ok_or(Trouble::Timeout)
             }),
             launch: Box::new(move |job, say| {
-                let v = serde_json::from_str(&job.input).unwrap_or_else(|_| job.args.clone().into());
+                let v =
+                    serde_json::from_str(&job.input).unwrap_or_else(|_| job.args.clone().into());
                 f2.started.lock().unwrap().push(v);
                 let crash = f2.crash.load(SeqCst) > 0;
                 say(Some(*f2.say.lock().unwrap()));
                 if crash {
                     f2.crash.fetch_sub(1, SeqCst);
                 }
-                let ping = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32\\ping.exe");
+                let ping = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+                    .join("System32\\ping.exe");
                 let short = f2.short.load(SeqCst);
-                let args = if crash { "-n 1 127.0.0.1" } else if short { "-n 2 127.0.0.1" } else { "-n 60 127.0.0.1" };
-                Child::start(&Job { exe: ping, args: args.split(' ').map(Into::into).collect(), input: String::new() }, say)
+                let args = if crash {
+                    "-n 1 127.0.0.1"
+                } else if short {
+                    "-n 2 127.0.0.1"
+                } else {
+                    "-n 60 127.0.0.1"
+                };
+                Child::start(
+                    &Job {
+                        exe: ping,
+                        args: args.split(' ').map(Into::into).collect(),
+                        input: String::new(),
+                    },
+                    say,
+                )
             }),
             cards: Box::new(move || {
                 let mut c = f3.cards.lock().unwrap().clone();
                 if f3.stuck.load(SeqCst) {
-                    c.push(Card { name: singbox::ADAPTER.into(), ..wifi("172.19.0.1") });
+                    c.push(Card {
+                        name: singbox::ADAPTER.into(),
+                        ..wifi("172.19.0.1")
+                    });
                 }
                 c
             }),
@@ -817,7 +998,12 @@ mod tests {
             }
         });
         *slot.lock().unwrap() = Some(engine.shared.clone());
-        Rig { fake, engine, seen, dir }
+        Rig {
+            fake,
+            engine,
+            seen,
+            dir,
+        }
     }
     impl Rig {
         fn until(&self, want: State) -> Status {
@@ -827,7 +1013,11 @@ mod tests {
                 if s.state == want {
                     return s;
                 }
-                assert!(t.elapsed().as_secs() < 20, "still {s:?}, wanted {want:?}: {:#?}", self.engine.log());
+                assert!(
+                    t.elapsed().as_secs() < 20,
+                    "still {s:?}, wanted {want:?}: {:#?}",
+                    self.engine.log()
+                );
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
@@ -841,13 +1031,25 @@ mod tests {
         }
     }
     fn profile(mode: Mode, abroad: bool) -> Profile {
-        let t = Target { id: "a".into(), name: "A".into(), processes: vec!["game.exe".into()], domains: vec!["game.com".into()] };
+        let t = Target {
+            id: "a".into(),
+            name: "A".into(),
+            processes: vec!["game.exe".into()],
+            domains: vec!["game.com".into()],
+        };
         Profile::new(mode, 0, &[t], None, abroad)
     }
     fn all_good(url: &str, now: &Value) -> Option<String> {
         let abroad = now["endpoints"].as_array().is_some_and(|e| e.len() > 1);
         let out = abroad && url == singbox::TRACE;
-        Some(if out { "loc=NL\nwarp=off\n" } else { "loc=BR\nwarp=on\n" }.into())
+        Some(
+            if out {
+                "loc=NL\nwarp=off\n"
+            } else {
+                "loc=BR\nwarp=on\n"
+            }
+            .into(),
+        )
     }
     fn port(v: &Value) -> u64 {
         v["endpoints"][0]["peers"][0]["port"].as_u64().unwrap()
@@ -855,14 +1057,27 @@ mod tests {
 
     #[test]
     fn full_mode_moves_on_to_a_server_that_answers() {
-        let r = rig("next", |_, now| (port(now) == 500).then(|| "loc=BR\nwarp=on\n".into()), |_| {});
+        let r = rig(
+            "next",
+            |_, now| (port(now) == 500).then(|| "loc=BR\nwarp=on\n".into()),
+            |_| {},
+        );
         r.engine.start(profile(Mode::Full, false));
         let s = r.until(State::On);
-        assert_eq!((s.endpoint.unwrap().port, s.country.as_deref(), s.exit), (500, Some("BR"), None));
-        assert_eq!(r.started().iter().map(port).collect::<Vec<_>>(), [2408, 2408, 500]);
+        assert_eq!(
+            (s.endpoint.unwrap().port, s.country.as_deref(), s.exit),
+            (500, Some("BR"), None)
+        );
+        assert_eq!(
+            r.started().iter().map(port).collect::<Vec<_>>(),
+            [2408, 2408, 500]
+        );
         r.engine.stop();
         r.until(State::Off);
-        assert_eq!(*r.seen.lock().unwrap(), [State::Starting, State::On, State::Stopping, State::Off]);
+        assert_eq!(
+            *r.seen.lock().unwrap(),
+            [State::Starting, State::On, State::Stopping, State::Off]
+        );
     }
     #[test]
     fn says_when_no_server_answers() {
@@ -880,10 +1095,20 @@ mod tests {
         let r = rig("direct", all_good, |_| {});
         r.engine.start(profile(Mode::Full, true));
         let s = r.until(State::On);
-        assert_eq!((s.exit.as_deref(), s.country.as_deref()), (Some("NL-FREE#104"), Some("NL")));
+        assert_eq!(
+            (s.exit.as_deref(), s.country.as_deref()),
+            (Some("NL-FREE#104"), Some("NL"))
+        );
         let all = r.started();
         let e = &all[0]["endpoints"][1];
-        assert_eq!((all.len(), e["peers"][0]["address"].as_str(), e.get("detour")), (1, Some("127.0.0.1"), None));
+        assert_eq!(
+            (
+                all.len(),
+                e["peers"][0]["address"].as_str(),
+                e.get("detour")
+            ),
+            (1, Some("127.0.0.1"), None)
+        );
         // Moving to another network makes a new connection from the new address.
         *r.fake.cards.lock().unwrap() = vec![wifi("127.0.0.2")];
         let t = Instant::now();
@@ -892,13 +1117,20 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         r.until(State::On);
-        assert_eq!(r.started()[1]["endpoints"][1]["peers"][0]["address"], "127.0.0.2");
+        assert_eq!(
+            r.started()[1]["endpoints"][1]["peers"][0]["address"],
+            "127.0.0.2"
+        );
     }
     #[test]
     fn goes_abroad_inside_warp_when_the_direct_way_is_blocked() {
         fn web(url: &str, now: &Value) -> Option<String> {
             let nested = now["endpoints"][1]["detour"] == "warp";
-            if url == singbox::TRACE && !nested { None } else { all_good(url, now) }
+            if url == singbox::TRACE && !nested {
+                None
+            } else {
+                all_good(url, now)
+            }
         }
         let r = rig("nested", web, |_| {});
         r.engine.start(profile(Mode::Full, true));
@@ -912,7 +1144,10 @@ mod tests {
         assert_eq!(r.until(State::Failed).problem.as_deref(), Some(EXIT_SILENT));
         let r = rig("unreadable", all_good, |w| w.exit = || None);
         r.engine.start(profile(Mode::Full, true));
-        assert_eq!(r.until(State::Failed).problem.as_deref(), Some(NO_EXIT_FILE));
+        assert_eq!(
+            r.until(State::Failed).problem.as_deref(),
+            Some(NO_EXIT_FILE)
+        );
         assert!(r.started().is_empty());
     }
     #[test]
@@ -932,9 +1167,22 @@ mod tests {
         let r = rig("restart", all_good, |_| {});
         r.fake.short.store(true, SeqCst);
         r.engine.start(profile(Mode::Full, false));
-        assert!(r.until(State::Failed).problem.unwrap().contains("unexpectedly"));
+        assert!(
+            r.until(State::Failed)
+                .problem
+                .unwrap()
+                .contains("unexpectedly")
+        );
         assert_eq!(r.started().len(), 4);
-        assert_eq!(r.seen.lock().unwrap().iter().filter(|s| **s == State::On).count(), 4);
+        assert_eq!(
+            r.seen
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|s| **s == State::On)
+                .count(),
+            4
+        );
     }
     #[test]
     fn a_crash_while_starting_is_explained() {
@@ -943,7 +1191,12 @@ mod tests {
         r.fake.crash.store(1, SeqCst);
         // Ends while it is still starting: another try wouldn't help.
         r.engine.start(profile(Mode::Full, false));
-        assert!(r.until(State::Failed).problem.unwrap().contains("tunnel adapter"));
+        assert!(
+            r.until(State::Failed)
+                .problem
+                .unwrap()
+                .contains("tunnel adapter")
+        );
         assert_eq!(r.started().len(), 1);
     }
     #[test]
@@ -953,16 +1206,30 @@ mod tests {
         r.until(State::On);
         r.fake.stuck.store(true, SeqCst);
         r.engine.stop();
-        assert!(r.until(State::Failed).problem.unwrap().contains("still there"));
+        assert!(
+            r.until(State::Failed)
+                .problem
+                .unwrap()
+                .contains("still there")
+        );
     }
     #[test]
     fn light_mode_writes_the_list_and_runs() {
         let r = rig("light", |_, _| None, |_| {});
-        r.engine.start(Profile { method: 2, ..profile(Mode::Light, false) });
+        r.engine.start(Profile {
+            method: 2,
+            ..profile(Mode::Light, false)
+        });
         r.until(State::On);
         let args = r.started()[0].clone();
-        assert_eq!((args[0].as_str(), args[1].as_str(), args[4].as_str()), (Some("-5"), Some("--blacklist"), Some("1.1.1.1")));
-        assert_eq!(std::fs::read_to_string(r.dir.0.join("blacklist.txt")).unwrap(), "game.com\n");
+        assert_eq!(
+            (args[0].as_str(), args[1].as_str(), args[4].as_str()),
+            (Some("-5"), Some("--blacklist"), Some("1.1.1.1"))
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.dir.0.join("blacklist.txt")).unwrap(),
+            "game.com\n"
+        );
     }
     #[test]
     fn refuses_to_start_when_it_cannot_work() {
@@ -974,29 +1241,57 @@ mod tests {
             p
         };
         assert_eq!(why("admin1", Mode::Full, |w| w.admin = || false), NOT_ADMIN);
-        assert_eq!(why("admin2", Mode::Light, |w| w.admin = || false), NOT_ADMIN);
-        assert_eq!(why("files", Mode::Full, |w| w.check = Box::new(|_| Err("changed".into()))), "changed");
+        assert_eq!(
+            why("admin2", Mode::Light, |w| w.admin = || false),
+            NOT_ADMIN
+        );
+        assert_eq!(
+            why("files", Mode::Full, |w| w.check =
+                Box::new(|_| Err("changed".into()))),
+            "changed"
+        );
         assert!(why("dpi", Mode::Light, |w| w.other_dpi = || true).contains("Another copy"));
-        let vpn = |w: &mut World| w.cards = Box::new(|| vec![Card { name: "ProtonVPN".into(), ..wifi("10.2.0.2") }]);
+        let vpn = |w: &mut World| {
+            w.cards = Box::new(|| {
+                vec![Card {
+                    name: "ProtonVPN".into(),
+                    ..wifi("10.2.0.2")
+                }]
+            })
+        };
         assert!(why("vpn", Mode::Full, vpn).contains("ProtonVPN"));
-        assert!(why("rejected", Mode::Full, |w| {
-            w.identity = || None;
-            w.register = || Err(Refusal::Rejected("HTTP 429".into()));
-        })
-        .contains("429"));
+        assert!(
+            why("rejected", Mode::Full, |w| {
+                w.identity = || None;
+                w.register = || Err(Refusal::Rejected("HTTP 429".into()));
+            })
+            .contains("429")
+        );
     }
     #[test]
     fn goodbyedpi_helps_when_registration_is_blocked() {
         static TRIES: AtomicU32 = AtomicU32::new(0);
         let r = rig("help", all_good, |w| {
             w.identity = || None;
-            w.register = || if TRIES.fetch_add(1, SeqCst) == 0 { Err(Refusal::Unreachable) } else { Ok(warp::sample()) };
+            w.register = || {
+                if TRIES.fetch_add(1, SeqCst) == 0 {
+                    Err(Refusal::Unreachable)
+                } else {
+                    Ok(warp::sample())
+                }
+            };
         });
         r.engine.start(profile(Mode::Full, false));
         r.until(State::On);
         let all = r.started();
-        assert_eq!((all.len(), all[0][0].as_str(), port(&all[1])), (2, Some("-9"), 2408));
-        assert_eq!(std::fs::read_to_string(r.dir.0.join("blacklist.txt")).unwrap(), "cloudflareclient.com\n");
+        assert_eq!(
+            (all.len(), all[0][0].as_str(), port(&all[1])),
+            (2, Some("-9"), 2408)
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.dir.0.join("blacklist.txt")).unwrap(),
+            "cloudflareclient.com\n"
+        );
     }
     #[test]
     fn keys_never_reach_the_log() {
@@ -1004,18 +1299,116 @@ mod tests {
         r.engine.start(profile(Mode::Full, true));
         r.until(State::On);
         let log = r.engine.log().join("\n");
-        assert!(log.contains("Trying WARP server") && !log.contains(&secret::b64(&[1; 32])) && !log.contains(&secret::b64(&[7; 32])));
+        assert!(
+            log.contains("Trying WARP server")
+                && !log.contains(&secret::b64(&[1; 32]))
+                && !log.contains(&secret::b64(&[7; 32]))
+        );
     }
     #[test]
     fn explains_engine_errors() {
         for (said, want) in [
             ("open windivert: error 577", "WinDivert"),
             ("Access is denied.", "administrator"),
-            ("listen udp: only one usage of each socket address", "network port"),
+            (
+                "listen udp: only one usage of each socket address",
+                "network port",
+            ),
             ("FATAL decode config at stdin", "rejected"),
             ("???", "unexpectedly"),
         ] {
             assert!(explain([said].into_iter()).contains(want), "{said}");
         }
+    }
+
+    /// The real thing, for an administrator: the test program copied to a folder with the
+    /// engines, named splitpass.exe. `LIVE_CONF` is a WireGuard file, `APPDATA` a spare folder.
+    #[test]
+    #[ignore]
+    fn live() {
+        use crate::{check, net, singbox, targets};
+        let say = |l: String| println!("{l}");
+        let picked: Vec<_> = targets::presets()
+            .into_iter()
+            .filter(|t| t.id == "roblox")
+            .collect();
+        // Only the country, never the address.
+        let curl = |url: &str| {
+            let a = [
+                "-s",
+                "-m",
+                "12",
+                "-w",
+                "\nstatus=%{http_code} time=%{time_total}",
+                url,
+            ];
+            let o = std::process::Command::new("curl.exe")
+                .args(a)
+                .output()
+                .unwrap();
+            let t = String::from_utf8_lossy(&o.stdout).into_owned();
+            format!(
+                "{:?} {}",
+                singbox::country(&t),
+                t.lines().last().unwrap_or("")
+            )
+        };
+        let vpn = || net::cards().iter().any(|c| c.name == singbox::ADAPTER);
+        let e = Engine::new(World::real(), || {});
+        let mut modes = vec![(Mode::Light, false), (Mode::Full, false)];
+        if let Some(f) = std::env::var_os("LIVE_CONF") {
+            say(format!("import: {:?}", crate::exit::import(f.as_ref())));
+            modes.push((Mode::Full, true));
+        }
+        for (mode, exit) in modes {
+            say(format!("== {mode:?}, own server {exit}"));
+            let from = Instant::now();
+            e.start(Profile::new(mode, 0, &picked, None, exit));
+            while !matches!(e.status().state, State::On | State::Failed)
+                && from.elapsed().as_secs() < 90
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let s = e.status();
+            say(format!(
+                "{:?} after {:?}, {:?}, exit {:?}, {:?}",
+                s.state,
+                from.elapsed(),
+                s.country,
+                s.exit,
+                s.problem
+            ));
+            say(format!(
+                "other programs: {}",
+                curl("https://cloudflare.com/cdn-cgi/trace")
+            ));
+            say(format!(
+                "roblox.com: {}",
+                curl("https://www.roblox.com/robots.txt")
+            ));
+            let ask = check::Ask {
+                sites: vec!["roblox.com".into()],
+                mode,
+                on: true,
+                exit: s.exit,
+                home: None,
+            };
+            for l in check::run(&ask, &net::get) {
+                say(format!("  {:?} {}: {}", l.mark, l.title, l.detail));
+            }
+            let from = Instant::now();
+            e.stop();
+            while e.status().state != State::Off && from.elapsed().as_secs() < 20 {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            say(format!(
+                "off after {:?}, adapter left {}, driver runs {}",
+                from.elapsed(),
+                vpn(),
+                proc::service_runs("WinDivert", false)
+            ));
+        }
+        e.quit();
+        say(e.log().join("\n"));
     }
 }

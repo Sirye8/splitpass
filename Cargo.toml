@@ -2,7 +2,7 @@
 name = "splitpass"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-only"
+license = "AGPL-3.0-or-later"
 description = "Get blocked apps and games working again, with GoodbyeDPI and a WARP tunnel for only the apps you pick"
 repository = "https://github.com/Sirye8/splitpass"
 publish = false
@@ -41,6 +41,11 @@ features = [
 
 [build-dependencies]
 embed-resource = "3"
+
+[lints.clippy]
+new_without_default = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
 
 [profile.release]
 opt-level = "s"
