@@ -15,7 +15,9 @@ use std::{
 use windows::Win32::{
     Foundation::*,
     Security::*,
-    System::{Diagnostics::ToolHelp::*, JobObjects::*, Services::*, Threading::*},
+    System::{
+        Diagnostics::ToolHelp::*, JobObjects::*, Services::*, SystemInformation, Threading::*,
+    },
 };
 use windows::core::*;
 
@@ -119,11 +121,17 @@ fn die_with_us(p: &std::process::Child) {
     }
 }
 
+/// Asked from Windows, because anyone can change a variable.
+pub fn system_dir() -> PathBuf {
+    let mut dir = [0u16; 260];
+    let n = unsafe { SystemInformation::GetSystemDirectoryW(Some(&mut dir)) } as usize;
+    PathBuf::from(String::from_utf16_lossy(&dir[..n.min(dir.len())]))
+}
+
 /// Runs one of Windows' own command line tools and waits for it.
 pub fn tool(name: &str, args: &[&str]) -> std::result::Result<(), String> {
     // By its full path, so a same-named program elsewhere never runs as administrator.
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
-    let o = Command::new(Path::new(&root).join("System32").join(name))
+    let o = Command::new(system_dir().join(name))
         .args(args)
         .creation_flags(CREATE_NO_WINDOW.0)
         .output()
@@ -144,13 +152,11 @@ pub fn tool(name: &str, args: &[&str]) -> std::result::Result<(), String> {
 /// the answer often blocks it on public networks. Our own adapter counts as one, so nothing
 /// in the tunnel would work. A block always wins, so old rules for this file go first.
 pub fn open_firewall(exe: &Path) -> std::result::Result<(), String> {
+    close_firewall(exe);
     let program = format!("program={}", exe.display());
-    let rule = ["advfirewall", "firewall"];
-    let _ = tool(
-        "netsh.exe",
-        &[&rule[..], &["delete", "rule", "name=all", &program]].concat(),
-    );
     let add = [
+        "advfirewall",
+        "firewall",
         "add",
         "rule",
         "name=SplitPass",
@@ -159,7 +165,22 @@ pub fn open_firewall(exe: &Path) -> std::result::Result<(), String> {
         "profile=any",
         &program,
     ];
-    tool("netsh.exe", &[&rule[..], &add].concat())
+    tool("netsh.exe", &add)
+}
+/// Removes every firewall rule for `exe`. netsh complains when there is none.
+pub fn close_firewall(exe: &Path) {
+    let program = format!("program={}", exe.display());
+    let _ = tool(
+        "netsh.exe",
+        &[
+            "advfirewall",
+            "firewall",
+            "delete",
+            "rule",
+            "name=all",
+            &program,
+        ],
+    );
 }
 
 pub fn is_admin() -> bool {
@@ -258,7 +279,7 @@ pub fn check_files(folder: &Path, engine: &str) -> std::result::Result<Vec<File>
         let path = folder.join(to.replace('/', "\\"));
         let gone = |_| {
             format!(
-                "{to} is missing from the app folder. Download SplitPass again and unzip the whole folder."
+                "{to} is missing from the app folder. An antivirus may have removed it. Download SplitPass again, then install it or unzip the whole folder."
             )
         };
         // Others may read it, not write it.

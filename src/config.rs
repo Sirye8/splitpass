@@ -1,4 +1,5 @@
-//! The user's choices, saved as JSON in `%APPDATA%\SplitPass\settings.json`.
+//! The user's choices, saved as JSON in `%APPDATA%\SplitPass\settings.json`,
+//! or in the `data` folder of the portable version.
 use crate::targets::{Endpoint, Target};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -152,7 +153,17 @@ impl Settings {
     }
 }
 
+/// The portable version has `portable.txt` beside it and keeps everything in its own folder.
+fn portable(exe: &Path) -> Option<PathBuf> {
+    let here = exe.parent()?;
+    here.join("portable.txt")
+        .exists()
+        .then(|| here.join("data"))
+}
 pub fn data_dir() -> PathBuf {
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| portable(&e)) {
+        return d;
+    }
     std::env::var_os("APPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
         .join("SplitPass")
@@ -227,6 +238,14 @@ mod tests {
         let junk = json!({"mode": 3, "strategy": [], "enabledPresets": "x", "customTargets": [1, {"id": "a"}],
             "endpoint": 4, "theme": "pink", "accent": "#12", "pureBlack": "yes"});
         assert_eq!(Settings::from_json(&junk), Settings::default());
+    }
+    #[test]
+    fn the_portable_version_keeps_its_data_beside_it() {
+        let d = Dir::new("portable");
+        let exe = d.0.join("splitpass.exe");
+        assert_eq!(portable(&exe), None);
+        std::fs::write(d.0.join("portable.txt"), "").unwrap();
+        assert_eq!(portable(&exe), Some(d.0.join("data")));
     }
     #[test]
     fn a_broken_file_is_kept_aside() {

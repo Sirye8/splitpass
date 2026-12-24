@@ -121,7 +121,9 @@ impl View {
         }
         // The title bar always works.
         u.blocked = u.m.menu_open();
-        self.title(&mut u);
+        if let Some(e) = title_bar(&mut u, "SplitPass") {
+            post(e);
+        }
         u.finish();
         let (busy, wake) = (mem.busy, mem.wake);
         input.end_frame();
@@ -144,47 +146,6 @@ impl View {
 
     // ---- frame ----
 
-    fn title(&mut self, u: U) {
-        let (s, t) = (u.s, *u.t);
-        s.fill(r(0.0, 0.0, SIZE.0, BAR), 0.0, t.card);
-        logo(s, 16.0, 11.0, 18.0, t.accent);
-        s.text("SplitPass", r(42.0, 0.0, 200.0, BAR), STRONG, t.text);
-        for (n, (g, tip, ev)) in [
-            (glyph::MINIMIZE, "Minimize", Ev::Minimize),
-            (glyph::CLOSE, "Close", Ev::Close),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let a = r(DRAG + n as f32 * 46.0, 0.0, 46.0, BAR);
-            let p = u.act(hash(tip), a);
-            let k = u.m.ease(hash(tip) ^ 1, p.hover as u8 as f32, 100.0);
-            let close = n == 1;
-            s.fill(
-                a,
-                0.0,
-                if close {
-                    t.bad.fade(k)
-                } else {
-                    t.text.alpha(0.08 * k)
-                },
-            );
-            s.icon(
-                g,
-                a,
-                11.0,
-                if close {
-                    t.text.mix(t.on_bad, k)
-                } else {
-                    t.text
-                },
-            );
-            u.tip(tip, tip, a, p.hover);
-            if p.clicked {
-                post(ev);
-            }
-        }
-    }
     fn nav(&mut self, u: U) {
         let a = r(0.0, SIZE.1 - NAV, SIZE.0, NAV);
         u.s.fill(a, 0.0, u.t.card);
@@ -896,7 +857,52 @@ fn notice() -> String {
 }
 
 /// A path that splits in two, each end with an arrow head.
-fn logo(s: &Surface, x: f32, y: f32, size: f32, c: Rgba) {
+/// Returns the button that was clicked.
+pub fn title_bar(u: U, name: &str) -> Option<Ev> {
+    let mut out = None;
+    let (s, t) = (u.s, *u.t);
+    s.fill(r(0.0, 0.0, SIZE.0, BAR), 0.0, t.card);
+    logo(s, 16.0, 11.0, 18.0, t.accent);
+    s.text(name, r(42.0, 0.0, 200.0, BAR), STRONG, t.text);
+    for (n, (g, tip, ev)) in [
+        (glyph::MINIMIZE, "Minimize", Ev::Minimize),
+        (glyph::CLOSE, "Close", Ev::Close),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let a = r(DRAG + n as f32 * 46.0, 0.0, 46.0, BAR);
+        let p = u.act(hash(tip), a);
+        let k = u.m.ease(hash(tip) ^ 1, p.hover as u8 as f32, 100.0);
+        let close = n == 1;
+        s.fill(
+            a,
+            0.0,
+            if close {
+                t.bad.fade(k)
+            } else {
+                t.text.alpha(0.08 * k)
+            },
+        );
+        s.icon(
+            g,
+            a,
+            11.0,
+            if close {
+                t.text.mix(t.on_bad, k)
+            } else {
+                t.text
+            },
+        );
+        u.tip(tip, tip, a, p.hover);
+        if p.clicked {
+            out = Some(ev);
+        }
+    }
+    out
+}
+
+pub fn logo(s: &Surface, x: f32, y: f32, size: f32, c: Rgba) {
     let k = size / 24.0;
     let p = |v: &[(f32, f32)]| {
         let v: Vec<_> = v.iter().map(|q| (x + q.0 * k, y + q.1 * k)).collect();
@@ -1208,28 +1214,13 @@ fn clock(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{check, engine::Status, model::sample, testing::Dir};
-    use windows::Win32::UI::WindowsAndMessaging::*;
+    use crate::{
+        check,
+        engine::Status,
+        model::sample,
+        testing::{Dir, bmp, window},
+    };
 
-    fn window() -> HWND {
-        unsafe {
-            CreateWindowExW(
-                WS_EX_NOREDIRECTIONBITMAP,
-                w!("STATIC"),
-                None,
-                WS_POPUP,
-                0,
-                0,
-                420,
-                640,
-                None,
-                None,
-                None,
-                None,
-            )
-            .unwrap()
-        }
-    }
     fn status(state: State) -> Status {
         Status::new(state)
     }
@@ -1270,8 +1261,6 @@ mod tests {
     #[ignore]
     fn shots() {
         let d = Dir::new("view-shots");
-        let out = std::path::Path::new("target/shots");
-        std::fs::create_dir_all(out).unwrap();
         let k = 1.5;
         let (w, t) = ((SIZE.0 * k) as u32, (SIZE.1 * k) as u32);
         let h = window();
@@ -1296,27 +1285,7 @@ mod tests {
                     })
                     .unwrap();
             }
-            // A plain BMP, top row first.
-            let mut b = b"BM".to_vec();
-            for x in [
-                54 + px.len() as u32,
-                0,
-                54,
-                40,
-                w,
-                (t as i32).wrapping_neg() as u32,
-                1 | 32 << 16,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            ] {
-                b.extend(x.to_le_bytes());
-            }
-            b.extend(px);
-            std::fs::write(out.join(format!("{name}.bmp")), b).unwrap();
+            bmp(name, w, t, &px);
         };
         let on = |m: &mut Model| {
             m.status = Status {

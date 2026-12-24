@@ -1,0 +1,13 @@
+This file makes SplitPass portable: settings, the WARP identity and your server
+file are kept in the "data" folder next to splitpass.exe instead of in your
+user profile.
+
+The WARP identity and server file are encrypted for your Windows account. On
+another PC, SplitPass makes a new identity and you import the server file again.
+
+SplitPass runs as administrator. Keep this folder somewhere other people and
+programs can't change its files.
+
+Before you delete this folder, run "splitpass.exe --uninstall" once. It quits
+SplitPass and undoes what it changed in Windows, such as starting with Windows
+and its firewall rule.

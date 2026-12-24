@@ -7,6 +7,7 @@ use crate::{
     model::Model,
     sys,
     theme::Theme,
+    ui::Input,
     view::{self, Next, View},
 };
 use std::{
@@ -57,7 +58,11 @@ const WM_EVENT: u32 = WM_APP + 1;
 const WM_TRAY: u32 = WM_APP + 2;
 /// Sent by a second copy: come to the front.
 const WM_SHOW: u32 = WM_APP + 3;
+/// Sent by the setup: disconnect and quit.
+const WM_QUIT_APP: u32 = WM_APP + 4;
 const CLASS: PCWSTR = w!("SplitPassWindow");
+/// Held while the app runs. The name is the one the first version used, so an old copy counts.
+pub const LOCK: PCWSTR = w!("Local\\SplitPass.SingleInstance");
 const T_FRAME: usize = 1;
 const T_TRIM: usize = 2;
 
@@ -95,6 +100,15 @@ pub fn wake_other() -> bool {
     }
 }
 
+/// Asks the copy that is already running to quit. False when it has no window yet.
+pub fn quit_other() -> bool {
+    unsafe {
+        FindWindowW(CLASS, PCWSTR::null())
+            .and_then(|h| PostMessageW(Some(h), WM_QUIT_APP, WPARAM(0), LPARAM(0)))
+            .is_ok()
+    }
+}
+
 pub fn run(hidden: bool) -> Result<()> {
     unsafe {
         let me: HINSTANCE = GetModuleHandleW(None)?.into();
@@ -124,7 +138,7 @@ pub fn run(hidden: bool) -> Result<()> {
             Some(me),
             None,
         )?;
-        place(h);
+        place(h, view::SIZE);
         let icon = |n: usize| {
             let size = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
             LoadImageW(
@@ -176,11 +190,11 @@ pub fn run(hidden: bool) -> Result<()> {
     }
 }
 
-fn dpi(h: HWND) -> f32 {
+pub fn dpi(h: HWND) -> f32 {
     unsafe { GetDpiForWindow(h) }.max(96) as f32 / 96.0
 }
 /// In the middle of the screen the mouse is on.
-fn place(h: HWND) {
+pub fn place(h: HWND, size: (f32, f32)) {
     unsafe {
         let mut p = POINT::default();
         let _ = GetCursorPos(&mut p);
@@ -201,7 +215,7 @@ fn place(h: HWND) {
             SWP_NOZORDER | SWP_NOACTIVATE,
         );
         let k = dpi(h);
-        let (cx, cy) = ((view::SIZE.0 * k) as i32, (view::SIZE.1 * k) as i32);
+        let (cx, cy) = ((size.0 * k) as i32, (size.1 * k) as i32);
         let (x, y) = ((w.left + w.right - cx) / 2, (w.top + w.bottom - cy) / 2);
         let _ = SetWindowPos(
             h,
@@ -228,7 +242,7 @@ fn show(h: HWND) {
     }
     redraw(h);
 }
-fn redraw(h: HWND) {
+pub fn redraw(h: HWND) {
     unsafe {
         let _ = InvalidateRect(Some(h), None, false);
     }
@@ -315,30 +329,10 @@ impl App {
             },
         }
     }
-    /// Round corners, a shadow and a frame that fits the theme.
     fn dress(&mut self, h: HWND) {
         let t = Theme::of(&self.model.settings);
-        if self.frame.replace(t) == Some(t) {
-            return;
-        }
-        let edge = t.bg.mix(t.text, 0.16).to_hex();
-        let edge = ((edge & 0xFF) << 16) | (edge & 0xFF00) | (edge >> 16);
-        fn set<T>(h: HWND, a: DWMWINDOWATTRIBUTE, v: T) {
-            unsafe {
-                let _ = DwmSetWindowAttribute(h, a, &v as *const T as _, size_of::<T>() as u32);
-            }
-        }
-        set(h, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(t.dark));
-        set(h, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
-        set(h, DWMWA_BORDER_COLOR, edge);
-        let one = MARGINS {
-            cxLeftWidth: 1,
-            cxRightWidth: 1,
-            cyTopHeight: 1,
-            cyBottomHeight: 1,
-        };
-        unsafe {
-            let _ = DwmExtendFrameIntoClientArea(h, &one);
+        if self.frame.replace(t) != Some(t) {
+            dress(h, &t);
         }
     }
 
@@ -444,7 +438,7 @@ fn tray_menu(h: HWND) {
     }
 }
 
-fn animations() -> bool {
+pub fn animations() -> bool {
     let mut on = BOOL(1);
     unsafe {
         let f = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
@@ -458,16 +452,99 @@ fn animations() -> bool {
     on.as_bool()
 }
 
+/// Round corners, a shadow and a frame that fits the theme.
+pub fn dress(h: HWND, t: &Theme) {
+    let edge = t.bg.mix(t.text, 0.16).to_hex();
+    let edge = ((edge & 0xFF) << 16) | (edge & 0xFF00) | (edge >> 16);
+    fn set<T>(h: HWND, a: DWMWINDOWATTRIBUTE, v: T) {
+        unsafe {
+            let _ = DwmSetWindowAttribute(h, a, &v as *const T as _, size_of::<T>() as u32);
+        }
+    }
+    set(h, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(t.dark));
+    set(h, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+    set(h, DWMWA_BORDER_COLOR, edge);
+    let one = MARGINS {
+        cxLeftWidth: 1,
+        cxRightWidth: 1,
+        cyTopHeight: 1,
+        cyBottomHeight: 1,
+    };
+    unsafe {
+        let _ = DwmExtendFrameIntoClientArea(h, &one);
+    }
+}
+/// The title bar drags the window, except where its buttons are.
+pub fn drag_area(h: HWND, l: LPARAM) -> LRESULT {
+    let mut p = POINT {
+        x: (l.0 as i16) as i32,
+        y: ((l.0 >> 16) as i16) as i32,
+    };
+    let _ = unsafe { ScreenToClient(h, &mut p) };
+    let k = dpi(h);
+    let drag = (p.y as f32) < view::BAR * k && (p.x as f32) < view::DRAG * k;
+    LRESULT(if drag { HTCAPTION } else { HTCLIENT } as isize)
+}
+/// Keeps `size` when the window moves to a screen with another scale.
+pub fn rescale(h: HWND, w: WPARAM, l: LPARAM, size: (f32, f32)) {
+    let k = (w.0 & 0xFFFF) as f32 / 96.0;
+    let (cx, cy) = ((size.0 * k) as i32, (size.1 * k) as i32);
+    unsafe {
+        let to = &*(l.0 as *const RECT);
+        let keep = SWP_NOZORDER | SWP_NOACTIVATE;
+        let _ = SetWindowPos(h, None, to.left, to.top, cx, cy, keep);
+    }
+    redraw(h);
+}
+/// Takes in what the mouse and keyboard did. False for any other message.
+pub fn feed(h: HWND, m: u32, w: WPARAM, l: LPARAM, i: &mut Input) -> bool {
+    let at = || {
+        let k = dpi(h);
+        ((l.0 as i16) as f32 / k, ((l.0 >> 16) as i16) as f32 / k)
+    };
+    unsafe {
+        match m {
+            WM_MOUSEMOVE => {
+                (i.x, i.y) = at();
+                if !std::mem::replace(&mut i.inside, true) {
+                    let mut t = TRACKMOUSEEVENT {
+                        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                        dwFlags: TME_LEAVE,
+                        hwndTrack: h,
+                        dwHoverTime: 0,
+                    };
+                    let _ = TrackMouseEvent(&mut t);
+                }
+            }
+            WM_MOUSELEAVE => i.inside = false,
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP => {
+                (i.x, i.y) = at();
+                i.inside = true;
+                if m == WM_LBUTTONUP {
+                    let _ = ReleaseCapture();
+                    i.released = true;
+                } else {
+                    SetCapture(h);
+                    i.pressed = true;
+                }
+            }
+            WM_MOUSEWHEEL => i.wheel += ((w.0 >> 16) as i16) as f32 / 120.0,
+            WM_KEYDOWN => {
+                let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
+                i.keys.push((w.0 as u16, held(VK_CONTROL), held(VK_SHIFT)));
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
 extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let rest = || unsafe { DefWindowProcW(h, m, w, l) };
     let input = |f: &dyn Fn(&mut App)| {
         with(f);
         redraw(h);
         LRESULT(0)
-    };
-    let at = || {
-        let k = dpi(h);
-        ((l.0 as i16) as f32 / k, ((l.0 >> 16) as i16) as f32 / k)
     };
     unsafe {
         match m {
@@ -501,73 +578,30 @@ extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
                 LRESULT(0)
             }
             WM_ERASEBKGND => LRESULT(1),
-            WM_NCHITTEST => {
-                let mut p = POINT {
-                    x: (l.0 as i16) as i32,
-                    y: ((l.0 >> 16) as i16) as i32,
-                };
-                let _ = ScreenToClient(h, &mut p);
-                let k = dpi(h);
-                let drag = (p.y as f32) < view::BAR * k && (p.x as f32) < view::DRAG * k;
-                LRESULT(if drag { HTCAPTION } else { HTCLIENT } as isize)
-            }
+            WM_NCHITTEST => drag_area(h, l),
             WM_ACTIVATE => {
                 let on = w.0 & 0xFFFF != 0;
                 with(|a| a.view.front = on);
                 redraw(h);
                 rest()
             }
-            WM_MOUSEMOVE => {
-                let (x, y) = at();
-                with(|a| {
-                    let i = &mut a.view.input;
-                    (i.x, i.y) = (x, y);
-                    if !std::mem::replace(&mut i.inside, true) {
-                        let size = size_of::<TRACKMOUSEEVENT>() as u32;
-                        let mut t = TRACKMOUSEEVENT {
-                            cbSize: size,
-                            dwFlags: TME_LEAVE,
-                            hwndTrack: h,
-                            dwHoverTime: 0,
-                        };
-                        let _ = TrackMouseEvent(&mut t);
-                    }
-                });
-                redraw(h);
-                LRESULT(0)
-            }
-            WM_MOUSELEAVE => input(&|a| a.view.input.inside = false),
+            WM_MOUSEMOVE | WM_MOUSELEAVE | WM_MOUSEWHEEL => input(&|a| {
+                feed(h, m, w, l, &mut a.view.input);
+            }),
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP => {
-                let ((x, y), up) = (at(), m == WM_LBUTTONUP);
-                if up {
-                    let _ = ReleaseCapture();
-                } else {
-                    SetCapture(h);
-                }
                 with(|a| {
-                    let i = &mut a.view.input;
-                    (i.x, i.y, i.inside) = (x, y, true);
-                    if up {
-                        i.released = true
-                    } else {
-                        i.pressed = true
-                    }
+                    feed(h, m, w, l, &mut a.view.input);
                     // Draw right away so a fast click is never lost between two frames.
                     a.draw(h);
                 });
                 LRESULT(0)
             }
-            WM_MOUSEWHEEL => input(&|a| a.view.input.wheel += ((w.0 >> 16) as i16) as f32 / 120.0),
             WM_KEYDOWN => {
-                let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
                 with(|a| {
                     if w.0 as u16 == VK_ESCAPE.0 && !a.view.mem.wants_escape() {
                         a.view.escape();
                     } else {
-                        a.view
-                            .input
-                            .keys
-                            .push((w.0 as u16, held(VK_CONTROL), held(VK_SHIFT)));
+                        feed(h, m, w, l, &mut a.view.input);
                     }
                     a.draw(h);
                 });
@@ -584,19 +618,7 @@ extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
                 i.chars.extend(char::from_u32(full));
             }),
             WM_DPICHANGED => {
-                let to = &*(l.0 as *const RECT);
-                let k = (w.0 & 0xFFFF) as f32 / 96.0;
-                let (cx, cy) = ((view::SIZE.0 * k) as i32, (view::SIZE.1 * k) as i32);
-                let _ = SetWindowPos(
-                    h,
-                    None,
-                    to.left,
-                    to.top,
-                    cx,
-                    cy,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
-                redraw(h);
+                rescale(h, w, l, view::SIZE);
                 LRESULT(0)
             }
             WM_SIZE | WM_SETTINGCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
@@ -614,6 +636,10 @@ extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
             }
             WM_SHOW => {
                 show(h);
+                LRESULT(0)
+            }
+            WM_QUIT_APP => {
+                quit(h);
                 LRESULT(0)
             }
             WM_CLOSE => {
