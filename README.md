@@ -40,7 +40,7 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 
 - **Presets or your own list.** Turn on Roblox or Discord, or add any program (`.exe`) or website yourself.
 - **Full mode.** Sends only your picked apps and sites through a free Cloudflare WARP tunnel, so games and voice chat work. Your browser, downloads and everything else stay on your normal connection.
-- **Exit in another country.** Some games refuse your country even through WARP. Import a WireGuard file, for example from a free Proton VPN account, and only your picked apps come out there.
+- **Exit in another country.** Some games refuse your country even through WARP. Import a WireGuard file, for example from a free Proton VPN account, and only your picked apps come out there. [How to get one](docs/server-file.md).
 - **Light mode.** Runs GoodbyeDPI so blocked websites, sign-in pages and launchers load again. Nothing goes through a tunnel.
 - **No account to set up.** SplitPass registers a free WARP identity the first time you connect and keeps it encrypted on your PC.
 - **Says what's wrong.** Check connection tests each site and the tunnel, and errors come in plain words with one next step.
@@ -136,7 +136,7 @@ Turn it off before you connect in full mode. Two tunnels fight over the same tra
 
 Roblox decides which games you can join and find from the country your connection seems to come from. Cloudflare places WARP's exits in or near your own country, so Roblox still sees your country through the tunnel. Check connection shows where WARP exits and warns when it's your own country.
 
-To come out somewhere else, import a WireGuard server file under **Exit in another country** in Settings. A free Proton VPN account can make one, and the [user guide](docs/user-guide.md#exit-in-another-country) has the steps. Only your picked apps use it.
+To come out somewhere else, import a WireGuard server file under **Exit in another country** in Settings. A free Proton VPN account can make one, and so can several other services. [Get a server file](docs/server-file.md) has the steps. Only your picked apps use it.
 
 </details>
 
@@ -159,6 +159,7 @@ That depends on where you live. Getting around a block may break local rules, so
 | Guide | Contents |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Every screen and setting, and fixes for common problems |
+| [Get a server file](docs/server-file.md) | Free and paid services, step by step, and what to do when a file is refused |
 | [Release notes](https://github.com/Sirye8/splitpass/releases) | What changed in each version |
 | [Build from source](docs/build.md) | Prerequisites, engines, running, packaging and releases |
 | [Design](DESIGN.md) | Colours, type, components, motion and accessibility |

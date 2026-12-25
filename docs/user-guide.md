@@ -53,13 +53,10 @@ Changes made while you're connected apply the next time you connect.
 
 WARP comes out in or near your own country. That is fine for most blocks, but some games look at the country and refuse to let you in (Roblox shows error 524). For those, you can give SplitPass a WireGuard file from a server somewhere else. Your picked apps then come out where that server is, and everything else stays on your normal connection.
 
-Any WireGuard `.conf` file works. This is how to get one from Proton VPN, which is free:
-
-1. Make a free account at [account.protonvpn.com](https://account.protonvpn.com). Use your own: a free account allows one connection at a time, so a shared one keeps cutting people off.
-2. Open **Downloads**, then **WireGuard configuration**. Pick Windows, give it a name, choose a free server near you but outside your country, and press **Create**, then **Download**.
-3. In SplitPass, open **Settings** and press **Import a server file**. Pick the file you downloaded.
-4. Delete the downloaded file. It holds your private key as plain text. SplitPass keeps its own copy in `%APPDATA%\SplitPass\exit.json`, encrypted with your Windows account.
-5. Go to Home and connect in full mode. A new key can take a few minutes before the server knows it, so try again if the first attempt fails.
+1. Get a file. **[Get a server file](server-file.md)** shows how, with steps for a free Proton VPN account, other services and a server of your own.
+2. In SplitPass, open **Settings** and press **Import a server file**. Pick the file you downloaded.
+3. Delete the downloaded file. It holds your private key as plain text. SplitPass keeps its own copy in `%APPDATA%\SplitPass\exit.json`, encrypted with your Windows account.
+4. Go to Home and connect in full mode. A new key can take a few minutes before the server knows it, so try again if the first attempt fails.
 
 A closer server gives a lower ping. Try a second one if the first feels slow.
 
