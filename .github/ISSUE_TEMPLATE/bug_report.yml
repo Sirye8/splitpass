@@ -23,7 +23,7 @@ body:
     id: isp
     attributes:
       label: Country and internet provider
-      description: Blocks differ between countries and providers.
+      description: Optional. Blocks differ between countries and providers. Issues are public, so leave it out if you prefer.
   - type: input
     id: app
     attributes:
@@ -40,11 +40,11 @@ body:
     id: check
     attributes:
       label: Check results
-      description: Optional. Press Check on the home screen and paste what it shows.
+      description: Optional. Press Check connection on Home and write or screenshot what it shows.
       render: text
   - type: textarea
     id: log
     attributes:
       label: Log or screenshot
-      description: Optional. Copy the log from Settings → Logs, or attach a screenshot. Remove anything private.
+      description: Optional. Copy the log from Settings → View logs, or attach a screenshot. Remove anything private.
       render: text
