@@ -25,6 +25,8 @@ The WARP identity and server file are encrypted for your Windows account. If you
 
 ## Home
 
+<img src="../screenshots/home-on-light.png" alt="Home screen, connected through a server in the Netherlands" width="300">
+
 - **The button.** Press it to connect, and again to disconnect. While it connects it shows a spinner. Once it's on it turns your accent colour and shows **Connected**. If something goes wrong it shows **Try again**.
 - **Mode line.** Under the button. It says which mode is on and has a link to switch to the other one. You can only switch while disconnected.
 - **Route map.** Shows what goes where: your picked apps on the top lane, everything else on the bottom one.
@@ -64,6 +66,8 @@ A closer server gives a lower ping. Try a second one if the first feels slow.
 The switch next to the server's name goes back to plain WARP without forgetting the file. **Replace file** imports another one, and **Remove** deletes it from SplitPass. If the server doesn't answer, SplitPass says so and stops. It never moves your apps to WARP on its own. Only Roblox updates and game files use WARP next to your server, since that is faster, and only while WARP works.
 
 ## Settings
+
+<img src="../screenshots/settings.png" alt="Settings tab with the theme and accent colours" width="300"> <img src="../screenshots/color-picker.png" alt="Colour picker with hue, strength and brightness sliders" width="300">
 
 - **Exit in another country.** Import your own server file, as described above.
 - **Appearance.** System, Light or Dark. **Pure black** makes dark mode use true black, which looks best on OLED screens. **Accent colour** follows Windows by default. Pick one of the eight ready-made colours, or the dropper to choose any colour with the sliders or a hex code.

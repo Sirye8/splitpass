@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.svg" alt="" width="88">
+</p>
+
 <h1 align="center">SplitPass</h1>
 
 <p align="center">
@@ -8,15 +12,24 @@
 <p align="center">
   <a href="https://github.com/Sirye8/splitpass/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Sirye8/splitpass?label=release"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
+  <a href="https://github.com/Sirye8/splitpass/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Sirye8/splitpass/total"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
 </p>
 
 <p align="center">
+  <a href="#why">Why</a> ·
+  <a href="#highlights">Highlights</a> ·
   <a href="#install">Install</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="#documentation">Documentation</a> ·
-  <a href="#license">License</a>
+  <a href="docs/user-guide.md">User guide</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+    <img src="docs/images/hero-light.png" alt="SplitPass connected in full mode, with the Apps and Settings tabs behind it" width="880">
+  </picture>
 </p>
 
 ## Why
@@ -33,32 +46,19 @@ Some internet providers block apps and games like Roblox or Discord. [GoodbyeDPI
 - **Says what's wrong.** Check connection tests each site and the tunnel, and errors come in plain words with one next step.
 - **Checks its own engines.** Every engine file is checked against pinned SHA-256 hashes before it runs.
 - **Stays out of the way.** Lives in the tray, can start when you sign in and connect on its own.
-- **Setup or portable.** Install it, or unzip the portable version and keep the settings in the same folder.
-- **Small.** One `splitpass.exe` under 1 MB, written in Rust, plus the two engines.
+- **Small, installed or portable.** One `splitpass.exe` under 1 MB, written in Rust, plus the two engines. Use the setup file, or unzip the portable version and keep everything in one folder.
 - **Themes.** Light, dark or pure black, with the Windows accent, eight ready-made colours or any colour you pick.
-
-## Screenshots
 
 <table>
   <tr>
-    <td><img src="screenshots/home-on-light.png" alt="Home screen, connected in full mode, light theme" width="280"></td>
     <td><img src="screenshots/apps.png" alt="Apps tab with Discord and Roblox turned on and a custom game added" width="280"></td>
-    <td><img src="screenshots/check.png" alt="Connection check showing both sites open and the tunnel going through WARP" width="280"></td>
+    <td><img src="screenshots/check.png" alt="Connection check with every test passed" width="280"></td>
+    <td><img src="screenshots/home-on-black.png" alt="Home screen in pure black with a purple accent" width="280"></td>
   </tr>
   <tr>
-    <td align="center">Connected</td>
-    <td align="center">Apps</td>
-    <td align="center">Connection check</td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/home-on-black.png" alt="Home screen, connected, pure black theme" width="280"></td>
-    <td><img src="screenshots/settings.png" alt="Settings with theme, pure black and accent colours" width="280"></td>
-    <td><img src="screenshots/color-picker.png" alt="Custom colour picker with hue, strength and brightness sliders" width="280"></td>
-  </tr>
-  <tr>
-    <td align="center">Pure black</td>
-    <td align="center">Settings</td>
-    <td align="center">Custom colour</td>
+    <td align="center">Pick your apps and sites</td>
+    <td align="center">Check what works</td>
+    <td align="center">Pure black, any accent</td>
   </tr>
 </table>
 
@@ -90,6 +90,13 @@ Get-FileHash .\SplitPass-1.0-setup.exe -Algorithm SHA256
 Changes on the Apps tab apply the next time you connect. The [user guide](docs/user-guide.md) covers every screen and setting, plus what to do when something fails.
 
 ## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/route-dark.svg">
+    <img src="docs/images/route-light.svg" alt="Discord, Roblox and the apps you add go through the tunnel. The browser, downloads and everything else keep your normal connection." width="760">
+  </picture>
+</p>
 
 | | Light mode | Full mode |
 | --- | --- | --- |
@@ -152,6 +159,7 @@ That depends on where you live. Getting around a block may break local rules, so
 | Guide | Contents |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Every screen and setting, and fixes for common problems |
+| [Release notes](https://github.com/Sirye8/splitpass/releases) | What changed in each version |
 | [Build from source](docs/build.md) | Prerequisites, engines, running, packaging and releases |
 | [Design](DESIGN.md) | Colours, type, components, motion and accessibility |
 
